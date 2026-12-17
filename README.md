@@ -2,6 +2,14 @@
 
 원시 행성에서 창조주 시점으로 문명을 키우며 재난을 버티는 1–4인 Roblox 문명 게임.
 
+레포: https://github.com/jiwoo4237/technologia
+
+```
+git clone https://github.com/jiwoo4237/technologia.git
+cd technologia
+rojo serve
+```
+
 ## 지금 들어 있는 것
 
 - 로비 → 30일 진행 → 결말 → 다시 로비
