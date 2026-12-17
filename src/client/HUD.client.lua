@@ -192,6 +192,7 @@ local logPanel = make("Frame", {
 	Size = UDim2.new(0, 360, 0, 230),
 	BackgroundColor3 = C.panel,
 	BackgroundTransparency = 0.25,
+	Visible = false, -- 첫 알림이 오면 보인다
 }, gui)
 corner(logPanel)
 local logBox = make("Frame", { BackgroundTransparency = 1, Position = UDim2.new(0, 10, 0, 8), Size = UDim2.new(1, -20, 1, -16) }, logPanel)
@@ -386,20 +387,29 @@ local function renderOverlay()
 	clear(overlay)
 	local phase = ReplicatedStorage:GetAttribute("Phase")
 
+	-- 로비 안내는 화면 아래에 두어 우주 대기실을 가리지 않는다
+	if phase == "lobby" or (state and state.spectator) then
+		overlay.AnchorPoint = Vector2.new(0.5, 1)
+		overlay.Position = UDim2.new(0.5, 0, 1, -16)
+	else
+		overlay.AnchorPoint = Vector2.new(0.5, 0.5)
+		overlay.Position = UDim2.new(0.5, 0, 0.5, 0)
+	end
+
 	if phase == "lobby" then
 		overlay.Visible = true
 		text(overlay, "테크놀로지아", { TextSize = 28, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 1 })
 		local left = ReplicatedStorage:GetAttribute("LobbyTimeLeft") or 0
 		local count = ReplicatedStorage:GetAttribute("LobbyCount") or 1
 		local when = left < 0 and "모두 모이면 '지금 시작'을 누르세요" or (left .. "초 뒤 시작")
-		text(overlay, "원시 행성에서 문명을 키우고 재난을 버티세요.\n참가자 " .. count .. "명 · " .. when,{ TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 44), TextColor3 = C.quiet, LayoutOrder = 2 })
+		text(overlay, "우주를 헤엄치며 기다리세요. 스페이스를 누르면 위로 올라갑니다.\n참가자 " .. count .. "명 · " .. when,{ TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 44), TextColor3 = C.quiet, LayoutOrder = 2 })
 		button(overlay, "지금 시작", true, function() send("start") end, { LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 42), TextSize = 16 })
 		return
 	end
 
 	if state and state.spectator then
 		overlay.Visible = true
-		text(overlay, "게임이 진행 중입니다. 다음 판까지 관전하세요.", { TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 1 })
+		text(overlay, "게임이 진행 중입니다. 우주 대기실에서 다음 판을 기다리세요.",{ TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 1 })
 		return
 	end
 
@@ -486,6 +496,7 @@ local function renderWarnings()
 end
 
 local function renderLog()
+	logPanel.Visible = #logLines > 0
 	clear(logBox)
 	local first = math.max(1, #logLines - 9)
 	for i = first, #logLines do

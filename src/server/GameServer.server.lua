@@ -10,6 +10,9 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameLogic = require(Shared:WaitForChild("GameLogic"))
 GameLogic.init(Config)
 local PlanetBuilder = require(script.Parent:WaitForChild("PlanetBuilder"))
+local LobbyBuilder = require(script.Parent:WaitForChild("LobbyBuilder"))
+LobbyBuilder.build()
+LobbyBuilder.setMood("lobby")
 
 ---------------------------------------------------------------------
 -- 클라이언트와 통신할 RemoteEvent
@@ -155,14 +158,16 @@ local function allReady()
 end
 
 ---------------------------------------------------------------------
--- 캐릭터를 자기 행성으로
+-- 캐릭터 위치: 게임 중이면 자기 행성, 로비나 관전 중이면 우주 대기실
 ---------------------------------------------------------------------
 local function moveToPlanet(player)
-	local slot = slots[player]
-	if phase ~= "running" or not slot then return end
 	local character = player.Character
-	if character then
+	if not character then return end
+	local slot = slots[player]
+	if phase ~= "lobby" and slot then
 		character:PivotTo(PlanetBuilder.spawnCFrame(slot))
+	else
+		character:PivotTo(LobbyBuilder.spawnCFrame())
 	end
 end
 
@@ -290,6 +295,7 @@ end
 local function startGame()
 	phase = "running"
 	setAttr("Phase", phase)
+	LobbyBuilder.setMood("game")
 	states, slots, ready = {}, {}, {}
 
 	local players = Players:GetPlayers()
@@ -350,6 +356,7 @@ local function resetToLobby()
 	phase = "lobby"
 	setAttr("Phase", phase)
 	setAttr("Day", 0)
+	LobbyBuilder.setMood("lobby")
 	for _, player in ipairs(Players:GetPlayers()) do
 		player:LoadCharacter()
 	end
@@ -366,7 +373,7 @@ local function onPlayerAdded(player)
 	end)
 	if phase == "running" then
 		task.delay(3, function()
-			sendLog(player, "게임이 진행 중입니다. 다음 판까지 관전하세요.")
+			sendLog(player, "게임이 진행 중입니다. 우주 대기실에서 다음 판을 기다리세요.")
 		end)
 	end
 end
