@@ -13,7 +13,7 @@ Config.LOBBY_SECONDS = 30       -- 첫 플레이어 입장 후 자동 시작까�
 Config.MAX_PLAYERS = 4
 
 -- Studio에서 빠르게 테스트할 때 true로 바꾸면 하루가 15초가 된다.
-Config.FAST_TEST = false
+Config.FAST_TEST = true
 if Config.FAST_TEST then
 	Config.DAY_SECONDS = 15
 	Config.NIGHT_SECONDS = 2

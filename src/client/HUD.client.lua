@@ -12,6 +12,14 @@ local ActionRemote = Remotes:WaitForChild("Action")
 local StateRemote = Remotes:WaitForChild("State")
 local LogRemote = Remotes:WaitForChild("Log")
 
+-- 기본 채팅창은 왼쪽 위라 행동 패널을 가린다. 왼쪽 아래로 옮긴다.
+local TextChatService = game:GetService("TextChatService")
+local chatWindow = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+if chatWindow then
+	chatWindow.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	chatWindow.VerticalAlignment = Enum.VerticalAlignment.Bottom
+end
+
 local state = nil
 local currentTab = "gather"
 local logLines = {}
@@ -113,7 +121,7 @@ end
 ---------------------------------------------------------------------
 -- 화면 뼈대
 ---------------------------------------------------------------------
-local gui = make("ScreenGui", { Name = "TechnologiaHUD", ResetOnSpawn = false, IgnoreGuiInset = false }, player:WaitForChild("PlayerGui"))
+local gui = make("ScreenGui", { Name = "TechnologiaHUD", ResetOnSpawn = false, IgnoreGuiInset = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
 
 -- 위쪽 상태 바
 local topBar = make("Frame", {
@@ -130,7 +138,7 @@ local resourceLine = text(topBar, "", { Position = UDim2.new(0, 12, 0, 30), Size
 -- 왼쪽 행동 패널
 local leftPanel = make("Frame", {
 	Position = UDim2.new(0, 10, 0, 76),
-	Size = UDim2.new(0, 340, 1, -150),
+	Size = UDim2.new(0, 340, 1, -330), -- 아래쪽은 채팅창 자리
 	BackgroundColor3 = C.panel,
 	BackgroundTransparency = 0.15,
 }, gui)
