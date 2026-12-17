@@ -1,0 +1,424 @@
+-- 테크놀로지아 게임 서버
+-- 로비 → 30일 진행(낮 행동, 밤 정산) → 결말 → 다시 로비
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local GameLogic = require(Shared:WaitForChild("GameLogic"))
+GameLogic.init(Config)
+local PlanetBuilder = require(script.Parent:WaitForChild("PlanetBuilder"))
+
+---------------------------------------------------------------------
+-- 클라이언트와 통신할 RemoteEvent
+---------------------------------------------------------------------
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+local function makeRemote(name)
+	local r = Instance.new("RemoteEvent")
+	r.Name = name
+	r.Parent = remotes
+	return r
+end
+local ActionRemote = makeRemote("Action") -- 클라이언트 → 서버
+local StateRemote = makeRemote("State")   -- 서버 → 클라이언트 (내 문명 상태)
+local LogRemote = makeRemote("Log")       -- 서버 → 클라이언트 (알림 한 줄)
+remotes.Parent = ReplicatedStorage
+
+---------------------------------------------------------------------
+-- 게임 상태
+---------------------------------------------------------------------
+local rng = Random.new()
+local phase = "lobby"       -- lobby | running | ended
+local dayPhase = "day"      -- day | night
+local states = {}           -- [Player] = GameLogic 플레이어 상태
+local slots = {}            -- [Player] = 행성 번호(1~4)
+local ready = {}            -- [Player] = true (하루 마치기 누름)
+local isMulti = false
+local startRequested = false
+
+local function setAttr(name, value)
+	ReplicatedStorage:SetAttribute(name, value)
+end
+
+local function sendLog(player, text)
+	LogRemote:FireClient(player, text)
+end
+
+local function sendLogs(player, msgs)
+	if type(msgs) ~= "table" then return end
+	for _, m in ipairs(msgs) do
+		sendLog(player, m)
+	end
+end
+
+local function announce(text)
+	LogRemote:FireAllClients(text)
+end
+
+local function playerByUserId(userId)
+	for player in pairs(states) do
+		if player.UserId == userId then
+			return player
+		end
+	end
+	return nil
+end
+
+-- 다른 행성 정보. 레이더가 있어야 인구가 보인다.
+local function othersInfo(viewer)
+	local list = {}
+	local mine = states[viewer]
+	for player, st in pairs(states) do
+		if player ~= viewer then
+			table.insert(list, {
+				userId = player.UserId,
+				name = st.name,
+				planetName = st.planetName,
+				alive = st.alive,
+				ending = st.ending,
+				pop = (mine and mine.techs.radar) and st.pop or nil,
+				slot = slots[player],
+			})
+		end
+	end
+	table.sort(list, function(a, b) return a.slot < b.slot end)
+	return list
+end
+
+local function pushState(player)
+	local st = states[player]
+	if not st then
+		StateRemote:FireClient(player, { spectator = phase == "running" })
+		return
+	end
+	local snap = GameLogic.snapshot(st)
+	snap.others = othersInfo(player)
+	snap.isMulti = isMulti
+	snap.ready = ready[player] == true
+	StateRemote:FireClient(player, snap)
+end
+
+local function pushAll()
+	for _, player in ipairs(Players:GetPlayers()) do
+		pushState(player)
+	end
+end
+
+---------------------------------------------------------------------
+-- 탈락과 승리 처리
+---------------------------------------------------------------------
+local function onEliminated(player)
+	local st = states[player]
+	if not st or st.alive then return end
+	local ending = Config.ENDINGS[st.ending]
+	announce(st.planetName .. "(" .. st.name .. "): " .. ending.name)
+	PlanetBuilder.onEnding(slots[player], st.ending)
+end
+
+-- 멀티에서 한 명만 남으면 그 사람이 멀티 승리
+local function checkMultiWin()
+	if not isMulti then return end
+	local alive = {}
+	for player, st in pairs(states) do
+		if st.alive then
+			table.insert(alive, player)
+		end
+	end
+	if #alive == 1 then
+		local winner = alive[1]
+		local msgs = {}
+		GameLogic.eliminate(states[winner], "multi_win", nil, msgs)
+		sendLogs(winner, msgs)
+		onEliminated(winner)
+	end
+end
+
+local function anyAlive()
+	for _, st in pairs(states) do
+		if st.alive then return true end
+	end
+	return false
+end
+
+local function allReady()
+	local count = 0
+	for player, st in pairs(states) do
+		if st.alive then
+			count = count + 1
+			if not ready[player] then return false end
+		end
+	end
+	return count > 0
+end
+
+---------------------------------------------------------------------
+-- 캐릭터를 자기 행성으로
+---------------------------------------------------------------------
+local function moveToPlanet(player)
+	local slot = slots[player]
+	if phase ~= "running" or not slot then return end
+	local character = player.Character
+	if character then
+		character:PivotTo(PlanetBuilder.spawnCFrame(slot))
+	end
+end
+
+---------------------------------------------------------------------
+-- 행동 처리
+---------------------------------------------------------------------
+local function handleGather(player, resource)
+	local st = states[player]
+	local ok, result = GameLogic.gather(st, resource)
+	if ok then sendLogs(player, result) else sendLog(player, result) end
+	pushState(player)
+end
+
+local function onPlanetClick(player, slot, resource)
+	if phase ~= "running" or dayPhase ~= "day" then return end
+	if slots[player] ~= slot then
+		sendLog(player, "다른 사람의 행성에서는 채집할 수 없습니다")
+		return
+	end
+	handleGather(player, resource)
+end
+
+local function filterText(player, text)
+	local ok, result = pcall(function()
+		local filtered = TextService:FilterStringAsync(text, player.UserId)
+		return filtered:GetNonChatStringForBroadcastAsync()
+	end)
+	if ok then return result end
+	return nil
+end
+
+ActionRemote.OnServerEvent:Connect(function(player, action, arg1, arg2)
+	if type(action) ~= "string" then return end
+
+	if action == "hello" then
+		pushState(player)
+		return
+	end
+	if action == "start" then
+		if phase == "lobby" then startRequested = true end
+		return
+	end
+
+	local st = states[player]
+	if phase ~= "running" or not st then return end
+	if not st.alive then
+		sendLog(player, "이 문명은 이미 결말을 맞았습니다")
+		return
+	end
+	if dayPhase ~= "day" then
+		sendLog(player, "밤에는 행동할 수 없습니다")
+		return
+	end
+
+	local ok, result, extra
+	if action == "gather" and type(arg1) == "string" then
+		handleGather(player, arg1)
+		return
+	elseif action == "assign" and type(arg1) == "string" and type(arg2) == "number" then
+		ok, result = GameLogic.assign(st, arg1, arg2)
+	elseif action == "research" and type(arg1) == "string" then
+		ok, result = GameLogic.research(st, arg1)
+		if ok then
+			local tech = Config.TECHS[arg1]
+			PlanetBuilder.addBuilding(slots[player], tech.name, tech.era)
+			announce(st.planetName .. "에서 " .. tech.name .. "을(를) 발명했습니다")
+		end
+	elseif action == "pickAugment" and type(arg1) == "string" then
+		ok, result = GameLogic.pickAugment(st, arg1)
+	elseif action == "reroll" then
+		ok, result = GameLogic.rerollAugment(st, rng)
+	elseif action == "attack" and type(arg1) == "number" then
+		local target = playerByUserId(arg1)
+		local targetState = target and states[target] or nil
+		ok, result, extra = GameLogic.attack(st, targetState)
+		if ok then
+			sendLogs(target, extra)
+			PlanetBuilder.missileHit(slots[target])
+			onEliminated(target)
+			checkMultiWin()
+			pushState(target)
+		end
+	elseif action == "broadcast" and type(arg1) == "string" then
+		if not st.techs.radio then
+			ok, result = false, "무선통신 연구가 필요합니다"
+		elseif st.broadcastDay == st.day then
+			ok, result = false, "라디오 방송은 하루에 한 번입니다"
+		else
+			local text = string.sub(arg1, 1, 120)
+			local filtered = filterText(player, text)
+			if filtered and #filtered > 0 then
+				st.broadcastDay = st.day
+				announce("[라디오] " .. st.planetName .. "(" .. st.name .. "): " .. filtered)
+				ok, result = true, {}
+			else
+				ok, result = false, "방송을 보낼 수 없습니다"
+			end
+		end
+	elseif action == "ready" then
+		ready[player] = not ready[player]
+		ok, result = true, {}
+	else
+		return
+	end
+
+	if ok then sendLogs(player, result) else sendLog(player, result) end
+	pushState(player)
+end)
+
+---------------------------------------------------------------------
+-- 게임 진행
+---------------------------------------------------------------------
+local function shuffledPlanets()
+	local list = {}
+	for _, planet in ipairs(Config.PLANETS) do
+		table.insert(list, planet)
+	end
+	for i = #list, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		list[i], list[j] = list[j], list[i]
+	end
+	return list
+end
+
+local function startGame()
+	phase = "running"
+	setAttr("Phase", phase)
+	states, slots, ready = {}, {}, {}
+
+	local players = Players:GetPlayers()
+	local planets = shuffledPlanets()
+	for i, player in ipairs(players) do
+		if i > Config.MAX_PLAYERS then break end
+		local planet = planets[(i - 1) % #planets + 1]
+		states[player] = GameLogic.newPlayer(player.UserId, player.DisplayName, planet, rng)
+		slots[player] = i
+		PlanetBuilder.build(i, planet, player.DisplayName, Config.RESOURCE_NAMES, onPlanetClick)
+		moveToPlanet(player)
+		sendLog(player, "당신의 행성은 " .. planet.name .. "입니다. " .. planet.desc)
+	end
+	isMulti = #players >= 2
+	announce(isMulti and "멀티 게임 시작! 마지막까지 살아남는 문명이 승리합니다." or "싱글 게임 시작! 30일을 버티세요.")
+end
+
+local function runDays()
+	for day = 1, Config.TOTAL_DAYS do
+		dayPhase = "day"
+		ready = {}
+		setAttr("Day", day)
+		setAttr("DayPhase", dayPhase)
+		for player, st in pairs(states) do
+			sendLogs(player, GameLogic.startDay(st, day, rng))
+		end
+		pushAll()
+
+		for t = Config.DAY_SECONDS, 1, -1 do
+			setAttr("TimeLeft", t)
+			task.wait(1)
+			if allReady() then break end
+		end
+		setAttr("TimeLeft", 0)
+
+		dayPhase = "night"
+		setAttr("DayPhase", dayPhase)
+		for player, st in pairs(states) do
+			local wasAlive = st.alive
+			sendLogs(player, GameLogic.endDay(st, day, rng))
+			if wasAlive and not st.alive then
+				onEliminated(player)
+			end
+		end
+		checkMultiWin()
+		pushAll()
+
+		if not anyAlive() then break end
+		task.wait(Config.NIGHT_SECONDS)
+	end
+end
+
+local function resetToLobby()
+	PlanetBuilder.clearAll()
+	states, slots, ready = {}, {}, {}
+	isMulti = false
+	startRequested = false
+	phase = "lobby"
+	setAttr("Phase", phase)
+	setAttr("Day", 0)
+	for _, player in ipairs(Players:GetPlayers()) do
+		player:LoadCharacter()
+	end
+	pushAll()
+end
+
+---------------------------------------------------------------------
+-- 입장과 퇴장
+---------------------------------------------------------------------
+local function onPlayerAdded(player)
+	player.CharacterAdded:Connect(function()
+		task.wait(0.2)
+		moveToPlanet(player)
+	end)
+	if phase == "running" then
+		task.delay(3, function()
+			sendLog(player, "게임이 진행 중입니다. 다음 판까지 관전하세요.")
+		end)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+-- 스크립트보다 먼저 들어온 플레이어 (Studio 테스트에서 생길 수 있음)
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	local st = states[player]
+	if st and st.alive and phase == "running" then
+		local msgs = {}
+		GameLogic.eliminate(st, "extinction", "문명을 이끌던 창조주가 떠났다.", msgs)
+		onEliminated(player)
+		checkMultiWin()
+	end
+	states[player] = nil
+	slots[player] = nil
+	ready[player] = nil
+end)
+
+---------------------------------------------------------------------
+-- 메인 루프
+---------------------------------------------------------------------
+setAttr("Phase", phase)
+setAttr("Day", 0)
+setAttr("TimeLeft", 0)
+
+while true do
+	-- 로비: 첫 사람이 들어오면 카운트다운, "지금 시작"을 누르면 바로 시작
+	while #Players:GetPlayers() == 0 do
+		task.wait(1)
+	end
+	for t = Config.LOBBY_SECONDS, 1, -1 do
+		setAttr("LobbyTimeLeft", t)
+		setAttr("LobbyCount", #Players:GetPlayers())
+		if startRequested then break end
+		task.wait(1)
+	end
+	setAttr("LobbyTimeLeft", 0)
+
+	if #Players:GetPlayers() > 0 then
+		startGame()
+		pushAll()
+		runDays()
+		phase = "ended"
+		setAttr("Phase", phase)
+		announce("게임이 끝났습니다. 20초 뒤 로비로 돌아갑니다.")
+		pushAll()
+		task.wait(20)
+	end
+	resetToLobby()
+end
