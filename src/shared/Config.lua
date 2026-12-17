@@ -17,7 +17,7 @@ Config.FAST_TEST = true
 if Config.FAST_TEST then
 	Config.DAY_SECONDS = 15
 	Config.NIGHT_SECONDS = 2
-	Config.LOBBY_SECONDS = 5
+	Config.LOBBY_SECONDS = 5 -- 테스트 모드 로비는 "지금 시작"을 누를 때까지 기다린다 (GameServer)
 end
 
 ---------------------------------------------------------------------

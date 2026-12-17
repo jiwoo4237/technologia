@@ -391,7 +391,8 @@ local function renderOverlay()
 		text(overlay, "테크놀로지아", { TextSize = 28, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 1 })
 		local left = ReplicatedStorage:GetAttribute("LobbyTimeLeft") or 0
 		local count = ReplicatedStorage:GetAttribute("LobbyCount") or 1
-		text(overlay, "원시 행성에서 문명을 키우고 재난을 버티세요.\n참가자 " .. count .. "명 · " .. left .. "초 뒤 시작", { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 44), TextColor3 = C.quiet, LayoutOrder = 2 })
+		local when = left < 0 and "모두 모이면 '지금 시작'을 누르세요" or (left .. "초 뒤 시작")
+		text(overlay, "원시 행성에서 문명을 키우고 재난을 버티세요.\n참가자 " .. count .. "명 · " .. when,{ TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 44), TextColor3 = C.quiet, LayoutOrder = 2 })
 		button(overlay, "지금 시작", true, function() send("start") end, { LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 42), TextSize = 16 })
 		return
 	end

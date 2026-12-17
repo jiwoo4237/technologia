@@ -402,11 +402,20 @@ while true do
 	while #Players:GetPlayers() == 0 do
 		task.wait(1)
 	end
-	for t = Config.LOBBY_SECONDS, 1, -1 do
-		setAttr("LobbyTimeLeft", t)
-		setAttr("LobbyCount", #Players:GetPlayers())
-		if startRequested then break end
-		task.wait(1)
+	if Config.FAST_TEST then
+		-- 테스트 모드: Studio 멀티 테스트 창이 늦게 떠도 다 모일 때까지 "지금 시작"을 기다린다
+		setAttr("LobbyTimeLeft", -1)
+		while not startRequested do
+			setAttr("LobbyCount", #Players:GetPlayers())
+			task.wait(0.5)
+		end
+	else
+		for t = Config.LOBBY_SECONDS, 1, -1 do
+			setAttr("LobbyTimeLeft", t)
+			setAttr("LobbyCount", #Players:GetPlayers())
+			if startRequested then break end
+			task.wait(1)
+		end
 	end
 	setAttr("LobbyTimeLeft", 0)
 
