@@ -39,17 +39,41 @@ tests/
   test_logic.lua   규칙 테스트 + 봇 200판 밸런스 시뮬레이션
 ```
 
-## Studio에 넣는 법
+## 개발 환경 만들기
 
-### 방법 1: Rojo (추천)
+Roblox Studio는 따로 설치해야 한다(무료). 아래 스크립트가 Studio까지 한 번에 설치한다.
 
-1. Studio에서 **Baseplate** 템플릿으로 새 게임을 연다.
-2. Rojo를 설치한다. VS Code를 쓰면 확장 프로그램 "Rojo"를 설치하는 게 가장 쉽다.
-3. Studio 플러그인 탭에서 Rojo 플러그인을 설치한다.
-4. 이 폴더에서 `rojo serve`를 실행하고, Studio의 Rojo 플러그인에서 **Connect**를 누른다.
-5. 코드를 저장할 때마다 Studio에 자동으로 반영된다.
+| 설치되는 것 | 하는 일 |
+| --- | --- |
+| Roblox Studio | 게임 실행·테스트·공개 |
+| Git | 코드 기록, GitHub 업로드 |
+| VS Code + Rojo·Luau 확장 | 코드 편집, 자동완성 |
+| Rokit + Rojo | VS Code의 파일을 Studio에 실시간 동기화 |
+| Rojo Studio 플러그인 | Studio 쪽 연결 버튼 |
 
-### 방법 2: 직접 붙여넣기
+### Windows
+
+`setup/setup-windows.ps1`을 받아서 PowerShell에서 실행한다. 프로젝트는 `C:\Users\<이름>\technologia`에 내려받아진다.
+
+```
+powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\setup-windows.ps1"
+```
+
+### macOS
+
+```
+bash setup/setup-mac.sh
+```
+
+### 매일 개발할 때
+
+1. Roblox Studio를 열고 **Baseplate** 템플릿으로 새 게임을 연다 (처음 한 번은 저장해 두고 다음부터 그 파일을 연다).
+2. VS Code에서 `technologia` 폴더를 열고 `Ctrl+Shift+B` (Mac은 `Cmd+Shift+B`)로 `rojo serve`를 실행한다.
+3. Studio 상단 **플러그인** 탭 → **Rojo** → **Connect**.
+4. VS Code에서 저장하면 Studio에 바로 반영된다. Studio에서 **Play**로 테스트.
+5. 다 했으면 커밋하고 push.
+
+### Rojo 없이 직접 붙여넣기
 
 | 파일 | Studio 위치 | 종류 | 이름 |
 | --- | --- | --- | --- |
