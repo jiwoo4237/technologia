@@ -246,9 +246,9 @@ local function place(key, build, parent, props)
 	return v
 end
 
--- 물건 하나. kind: tech(기술 건물) / site(탐험지) / card(증강 카드) / planet(행성)
-function Art.object(parent, kind, id, props)
-	return place(kind .. "_" .. id, function()
+-- 물건 하나. kind: tech(기술 건물) / site(탐험지) / card(증강 카드) / planet(행성). tag는 같은 그림을 두 곳에 그릴 때 구분하는 이름
+function Art.object(parent, kind, id, props, tag)
+	return place(kind .. "_" .. id .. (tag or ""), function()
 		local list = OBJECTS[kind][id]
 		local v, camera, parts = newViewport(list)
 		v.BackgroundTransparency = 1

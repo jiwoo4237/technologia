@@ -324,6 +324,29 @@ do -- 점수
 	check(GameLogic.score(p) == low + Config.SCORE.tech, "기술 하나에 점수")
 end
 
+-- 재난 대비 퀘스트
+do
+	local p = fresh(3)
+	p.techs.radar, p.techs.rocket = nil, nil
+	local tasks = GameLogic.disasterTasks(p, "asteroid")
+	check(#tasks == 2 and not tasks[1].done and not tasks[2].done, "소행성 할 일은 레이더와 미사일 둘")
+	check(tasks[1].first ~= nil and tasks[1].first ~= tasks[1].name, "먼저 할 연구를 알려 준다")
+	p.techs.radar = true
+	tasks = GameLogic.disasterTasks(p, "asteroid")
+	check(tasks[1].done and tasks[1].first == nil and not tasks[2].done, "하나만 하면 하나만 체크된다")
+	p.techs.rocket = true
+	p.disasters = { { kind = "asteroid", day = p.day + 1 } }
+	check(GameLogic.visibleWarnings(p)[1].prepared, "둘 다 하면 대비 완료")
+	for kind, info in pairs(Config.DISASTERS) do
+		check(#GameLogic.disasterTasks(p, kind) >= 1 and info.alert, "재난마다 할 일과 설명이 있다: " .. kind)
+	end
+end
+
+-- 소리
+for _, id in ipairs(Config.TECH_ORDER) do
+	check(Config.SOUNDS[Config.TECHS[id].sound] ~= nil, "기술마다 연구 소리가 있다: " .. id)
+end
+
 print(("단위 테스트: %d 통과, %d 실패"):format(passed, failed))
 
 ---------------------------------------------------------------------

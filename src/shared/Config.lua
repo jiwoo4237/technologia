@@ -34,6 +34,43 @@ Config.SIREN_PULSES_PER_SECOND = 0.7 -- 빛에 민감한 사람을 위해 1보�
 Config.SIREN_SOUND = 0           -- 직접 올린 사이렌 소리 번호. 0이면 Roblox 기본 효과음을 쓴다
 
 ---------------------------------------------------------------------
+-- 소리: 모두 Roblox 크리에이터 스토어에 공개된 음원
+--   효과음은 Pro Sound Effects(ProSoundEffects 계정), 음악은 APM Music(APMOfficial 계정)
+-- seconds: 이만큼 들려준 뒤 줄인다 (없으면 끝까지)
+---------------------------------------------------------------------
+Config.SOUNDS = {
+	click  = { id = 9119717523, volume = 0.35 },               -- Switch Click On Or Off Toggle Button 2
+	crowd  = { id = 9120973900, volume = 0.35, seconds = 1.8 }, -- Wrestling Crowd 2
+	fire   = { id = 9112780438, volume = 0.9, seconds = 2.2 },  -- Fireplace Constant Burning Flame 2
+	chisel = { id = 9118579978, volume = 0.5 },                -- Rock Chiseling 13
+	dig    = { id = 9114083537, volume = 0.6 },                -- Dirt Dig Dirt Throws From Shovel 6
+	page   = { id = 9118835414, volume = 0.8 },                -- Scrapbook Open And Turn Pages 2
+	anvil  = { id = 9113447467, volume = 0.45 },               -- Blacksmith Anvil Hammer Hits 16
+	water  = { id = 9126198438, volume = 0.7, seconds = 2 },    -- Water Pour Leaf Small Stream Dripping Splatt
+	glass  = { id = 9113559637, volume = 0.5 },                -- Bowl Tap Hitting Whisk On Glass 1
+	steam  = { id = 9116495722, volume = 0.45, seconds = 2 },   -- Medium Pressure Air Release 2
+	gears  = { id = 9118047781, volume = 0.5 },                -- Ratchet Wrench Gear Winding 3
+	zap    = { id = 9114277757, volume = 0.4 },                -- Electric Zaps 12
+	radio  = { id = 9118026602, volume = 0.45 },               -- Radio Static 1
+	blast  = { id = 9120503525, volume = 0.5 },                -- Water Burst Boom Blast Some Whirring Hum 1
+	beep   = { id = 9126201538, volume = 0.3, seconds = 1.2 },  -- Wavering Tone Fast Chirp High Pitch Constant
+	energy = { id = 9116939319, volume = 0.5, seconds = 2.2 },  -- Missile Air Constant Phasey Synth 2
+	servo  = { id = 9118329245, volume = 0.5 },                -- Robot Servo 6
+}
+
+Config.MUSIC = {
+	{ id = 1837474061, name = "짐노페디 1번", composer = "사티" },
+	{ id = 1842148154, name = "아이네 클라이네 나흐트무지크 1악장", composer = "모차르트" },
+	{ id = 1837474332, name = "달빛", composer = "드뷔시" },
+	{ id = 1846627783, name = "호두까기 인형: 갈대 피리의 춤", composer = "차이콥스키" },
+	{ id = 1837626326, name = "엘리제를 위하여", composer = "베토벤" },
+	{ id = 1842150841, name = "페르 귄트: 산왕의 궁전에서", composer = "그리그" },
+}
+Config.MUSIC_VOLUME = 0.22
+Config.MUSIC_SECONDS = 80            -- 한 곡을 이만큼 들려주고 다음 곡으로
+Config.MUSIC_FADE = 4                -- 곡이 겹치며 바뀌는 시간
+
+---------------------------------------------------------------------
 -- 자원
 ---------------------------------------------------------------------
 Config.RESOURCES = { "food", "wood", "stone", "metal", "energy" }
@@ -127,34 +164,34 @@ Config.TECH_ORDER = {
 Config.ERA_NAMES = { "원시", "고대", "산업", "현대·우주", "미래" }
 
 Config.TECHS = {
-	language    = { name = "언어",       era = 1, requires = {},              cost = { food = 12 },              desc = "매일 불만 -2" },
-	fire        = { name = "불",         era = 1, requires = {},              cost = { wood = 8 },               desc = "식량 일꾼 생산 +1" },
-	stone_tools = { name = "석기 도구",  era = 1, requires = {},              cost = { wood = 5, stone = 5 },    desc = "채집량 +1" },
-	farming     = { name = "농업",       era = 1, requires = {},              cost = { food = 10, wood = 8 },    desc = "식량 일꾼 생산 +1" },
+	language    = { name = "언어", sound = "crowd",       era = 1, requires = {},              cost = { food = 12 },              desc = "매일 불만 -2" },
+	fire        = { name = "불", sound = "fire",         era = 1, requires = {},              cost = { wood = 8 },               desc = "식량 일꾼 생산 +1" },
+	stone_tools = { name = "석기 도구", sound = "chisel",  era = 1, requires = {},              cost = { wood = 5, stone = 5 },    desc = "채집량 +1" },
+	farming     = { name = "농업", sound = "dig",       era = 1, requires = {},              cost = { food = 10, wood = 8 },    desc = "식량 일꾼 생산 +1" },
 
-	writing     = { name = "문자",       era = 2, requires = { "language" },  cost = { food = 20, stone = 15 },  desc = "연구 자원 비용 -20%" },
-	bronze      = { name = "청동기",     era = 2, requires = { "fire" },      cost = { wood = 20, stone = 20 },  desc = "금속 채집·일꾼 해금" },
-	masonry     = { name = "석조 건축",  era = 2, requires = { "stone_tools" }, cost = { wood = 10, stone = 30 }, desc = "인구 상한 +15 (지진 대비)" },
-	irrigation  = { name = "관개",       era = 2, requires = { "farming" },   cost = { wood = 25, stone = 20 },  desc = "가뭄 피해 크게 감소" },
+	writing     = { name = "문자", sound = "page",       era = 2, requires = { "language" },  cost = { food = 20, stone = 15 },  desc = "연구 자원 비용 -20%" },
+	bronze      = { name = "청동기", sound = "anvil",     era = 2, requires = { "fire" },      cost = { wood = 20, stone = 20 },  desc = "금속 채집·일꾼 해금" },
+	masonry     = { name = "석조 건축", sound = "chisel",  era = 2, requires = { "stone_tools" }, cost = { wood = 10, stone = 30 }, desc = "인구 상한 +15 (지진 대비)" },
+	irrigation  = { name = "관개", sound = "water",       era = 2, requires = { "farming" },   cost = { wood = 25, stone = 20 },  desc = "가뭄 피해 크게 감소" },
 
-	medicine    = { name = "의학",       era = 3, requires = { "writing" },   cost = { food = 40, wood = 25 },   desc = "역병 피해 크게 감소, 매일 불만 -3" },
-	steel       = { name = "철강",       era = 3, requires = { "bronze" },    cost = { wood = 25, stone = 30, metal = 25 }, desc = "금속 일꾼 생산 +1, 인구 상한 +15" },
-	steam       = { name = "증기기관",   era = 3, requires = { "steel" },     cost = { wood = 50, stone = 30, metal = 40 }, desc = "에너지 채집·일꾼 해금" },
-	machinery   = { name = "기계 공학",  era = 3, requires = { "steam" },     cost = { wood = 45, stone = 45, metal = 35 }, desc = "나무·돌 일꾼 생산 +1" },
-	fertilizer  = { name = "화학 비료",  era = 3, requires = { "medicine", "steam" }, cost = { food = 50, wood = 35, energy = 15 }, desc = "식량 일꾼 생산 +1" },
-	electricity = { name = "전기",       era = 3, requires = { "steam" },     cost = { wood = 45, stone = 30, metal = 45, energy = 20 }, desc = "에너지 일꾼 생산 +2, 매일 AP +1" },
+	medicine    = { name = "의학", sound = "glass",       era = 3, requires = { "writing" },   cost = { food = 40, wood = 25 },   desc = "역병 피해 크게 감소, 매일 불만 -3" },
+	steel       = { name = "철강", sound = "anvil",       era = 3, requires = { "bronze" },    cost = { wood = 25, stone = 30, metal = 25 }, desc = "금속 일꾼 생산 +1, 인구 상한 +15" },
+	steam       = { name = "증기기관", sound = "steam",   era = 3, requires = { "steel" },     cost = { wood = 50, stone = 30, metal = 40 }, desc = "에너지 채집·일꾼 해금" },
+	machinery   = { name = "기계 공학", sound = "gears",  era = 3, requires = { "steam" },     cost = { wood = 45, stone = 45, metal = 35 }, desc = "나무·돌 일꾼 생산 +1" },
+	fertilizer  = { name = "화학 비료", sound = "dig",  era = 3, requires = { "medicine", "steam" }, cost = { food = 50, wood = 35, energy = 15 }, desc = "식량 일꾼 생산 +1" },
+	electricity = { name = "전기", sound = "zap",       era = 3, requires = { "steam" },     cost = { wood = 45, stone = 30, metal = 45, energy = 20 }, desc = "에너지 일꾼 생산 +2, 매일 AP +1" },
 
-	radio       = { name = "무선통신",   era = 4, requires = { "electricity" }, cost = { wood = 50, metal = 40, energy = 40 }, desc = "전 행성 라디오 방송, 보급 로켓" },
-	radar       = { name = "레이더",     era = 4, requires = { "radio" },     cost = { stone = 60, metal = 55, energy = 55 }, desc = "다른 행성 좌표 탐지, 소행성 요격 조건" },
-	rocket      = { name = "로켓·요격 미사일", era = 4, requires = { "steel" }, cost = { wood = 60, stone = 50, metal = 75, energy = 65 }, desc = "레이더와 함께 소행성 요격, 미사일 공격" },
-	computer    = { name = "컴퓨터",     era = 4, requires = { "radio" },     cost = { stone = 60, metal = 70, energy = 70 }, desc = "매일 AP +1" },
-	satellite   = { name = "인공위성",   era = 4, requires = { "radar", "rocket" }, cost = { wood = 70, metal = 100, energy = 100 }, desc = "재난 예고가 2일 빨라짐" },
+	radio       = { name = "무선통신", sound = "radio",   era = 4, requires = { "electricity" }, cost = { wood = 50, metal = 40, energy = 40 }, desc = "전 행성 라디오 방송, 보급 로켓" },
+	radar       = { name = "레이더", sound = "radio",     era = 4, requires = { "radio" },     cost = { stone = 60, metal = 55, energy = 55 }, desc = "다른 행성 좌표 탐지, 소행성 요격 조건" },
+	rocket      = { name = "로켓·요격 미사일", sound = "blast", era = 4, requires = { "steel" }, cost = { wood = 60, stone = 50, metal = 75, energy = 65 }, desc = "레이더와 함께 소행성 요격, 미사일 공격" },
+	computer    = { name = "컴퓨터", sound = "beep",     era = 4, requires = { "radio" },     cost = { stone = 60, metal = 70, energy = 70 }, desc = "매일 AP +1" },
+	satellite   = { name = "인공위성", sound = "beep",   era = 4, requires = { "radar", "rocket" }, cost = { wood = 70, metal = 100, energy = 100 }, desc = "재난 예고가 2일 빨라짐" },
 
-	genetics    = { name = "유전 공학",  era = 5, requires = { "medicine", "computer" }, cost = { food = 100, wood = 80, energy = 80 }, desc = "인구가 매일 1명 더 늘어남" },
-	fusion      = { name = "핵융합",     era = 5, requires = { "computer" },  cost = { stone = 120, metal = 120, energy = 100 }, desc = "에너지 일꾼 생산 +3" },
-	robotics    = { name = "로봇 공학",  era = 5, requires = { "machinery", "computer" }, cost = { wood = 100, stone = 100, metal = 150 }, desc = "모든 일꾼 생산 +1" },
-	shield      = { name = "행성 방어막", era = 5, requires = { "satellite", "fusion" }, cost = { stone = 160, metal = 180, energy = 200 }, desc = "모든 재난 피해 절반 (소행성 제외)" },
-	station     = { name = "우주 정거장", era = 5, requires = { "satellite", "robotics" }, cost = { wood = 150, stone = 150, metal = 220, energy = 220 }, desc = "인구 상한 +20" },
+	genetics    = { name = "유전 공학", sound = "glass",  era = 5, requires = { "medicine", "computer" }, cost = { food = 100, wood = 80, energy = 80 }, desc = "인구가 매일 1명 더 늘어남" },
+	fusion      = { name = "핵융합", sound = "energy",     era = 5, requires = { "computer" },  cost = { stone = 120, metal = 120, energy = 100 }, desc = "에너지 일꾼 생산 +3" },
+	robotics    = { name = "로봇 공학", sound = "servo",  era = 5, requires = { "machinery", "computer" }, cost = { wood = 100, stone = 100, metal = 150 }, desc = "모든 일꾼 생산 +1" },
+	shield      = { name = "행성 방어막", sound = "energy", era = 5, requires = { "satellite", "fusion" }, cost = { stone = 160, metal = 180, energy = 200 }, desc = "모든 재난 피해 절반 (소행성 제외)" },
+	station     = { name = "우주 정거장", sound = "blast", era = 5, requires = { "satellite", "robotics" }, cost = { wood = 150, stone = 150, metal = 220, energy = 220 }, desc = "인구 상한 +20" },
 }
 -- 연구 장소: 기술마다 마을 고리의 정해진 자리에서만 연구한다
 Config.TECH_RING = 48                -- 행성 가운데에서 자리까지의 거리
@@ -210,11 +247,11 @@ Config.AUGMENT_ORDER = { "harvest", "division", "fertility", "genius", "curiosit
 -- 재난 (5종)
 ---------------------------------------------------------------------
 Config.DISASTERS = {
-	drought  = { name = "가뭄",        warnDays = 2, counter = "irrigation", desc = "3일간 식량 생산 -50%" },
-	plague   = { name = "역병",        warnDays = 2, counter = "medicine",   desc = "인구 -30%" },
-	earthquake = { name = "지진",      warnDays = 1, counter = "masonry",    desc = "자원 -30%, 불만 +12" },
-	alien    = { name = "외계인 침공", warnDays = 3, counter = "rocket",     desc = "인구 -20%, 자원 -20%" },
-	asteroid = { name = "소행성 충돌", warnDays = 3, desc = "레이더와 로켓·요격 미사일이 없으면 행성 소멸" },
+	drought  = { name = "가뭄",        warnDays = 2, alert = "며칠 동안 식량 생산이 크게 줄어요", counter = "irrigation", desc = "3일간 식량 생산 -50%" },
+	plague   = { name = "역병",        warnDays = 2, alert = "병이 퍼져 사람들이 쓰러져요", counter = "medicine",   desc = "인구 -30%" },
+	earthquake = { name = "지진",      warnDays = 1, alert = "땅이 갈라져 자원을 잃고 불만이 올라요", counter = "masonry",    desc = "자원 -30%, 불만 +12" },
+	alien    = { name = "외계인 침공", warnDays = 3, alert = "외계인이 사람과 자원을 빼앗아 가요", counter = "rocket",     desc = "인구 -20%, 자원 -20%" },
+	asteroid = { name = "소행성 충돌", warnDays = 3, alert = "행성에 부딪히면 문명이 사라져요", desc = "레이더와 로켓·요격 미사일이 없으면 행성 소멸" },
 }
 
 -- 무작위로 오는 재난과, 그 재난이 올 수 있는 첫날

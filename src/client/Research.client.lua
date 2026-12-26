@@ -16,6 +16,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local GameLogic = require(Shared:WaitForChild("GameLogic"))
 GameLogic.init(Config)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local ActionRemote = Remotes:WaitForChild("Action")
 local StateRemote = Remotes:WaitForChild("State")
 
@@ -144,6 +145,7 @@ end
 
 -- 연구가 끝난 자리에서 빛이 솟는다
 local function celebrate(id)
+	Sfx.play(Config.TECHS[id].sound)
 	local pos = spotPosition(id)
 	local ring = part({ Name = "Ring", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 4, 4), CFrame = CFrame.new(pos + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = GOLD, Transparency = 0.3 })
 	TweenService:Create(ring, TweenInfo.new(1.1), { Size = Vector3.new(0.5, 34, 34), Transparency = 1 }):Play()

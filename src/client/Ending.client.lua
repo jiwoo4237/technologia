@@ -68,6 +68,7 @@ local running = nil
 local function finish()
 	if running then running:Disconnect() end
 	running = nil
+	player:SetAttribute("EndingOn", nil) -- 배경음이 다시 커진다 (Music)
 	tintGui.Enabled = false
 	pieceGui.Enabled = false
 	grey.Enabled = false
@@ -118,6 +119,7 @@ local function play(ending)
 		grey.Enabled = not win
 	end
 
+	player:SetAttribute("EndingOn", true)
 	local time, nextNote = 0, 1
 	running = RunService.Heartbeat:Connect(function(dt)
 		time = time + dt

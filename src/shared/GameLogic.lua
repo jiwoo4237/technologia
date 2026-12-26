@@ -364,23 +364,41 @@ local function scheduleDisasters(p, day, rng)
 	end
 end
 
+-- techId를 배우려면 지금 무엇부터 연구해야 하는지
+local function nextStep(p, techId)
+	for _, req in ipairs(Config.TECHS[techId].requires) do
+		if not p.techs[req] then return nextStep(p, req) end
+	end
+	return techId
+end
+
+-- 재난에 대비하는 할 일 목록: { name, done, first = 먼저 할 연구 }
+function GameLogic.disasterTasks(p, kind)
+	local list = {}
+	for _, id in ipairs(kind == "asteroid" and { "radar", "rocket" } or { Config.DISASTERS[kind].counter }) do
+		local done = p.techs[id] == true
+		local first = not done and nextStep(p, id) or nil
+		table.insert(list, { name = Config.TECHS[id].name, done = done, first = first and first ~= id and Config.TECHS[first].name or nil })
+	end
+	return list
+end
+
 function GameLogic.visibleWarnings(p)
 	local list = {}
 	for _, d in ipairs(p.disasters) do
 		if not d.done and d.day - p.day <= warnDays(p, d.kind) then
 			local info = Config.DISASTERS[d.kind]
-			local need, prepared
-			if d.kind == "asteroid" then
-				need = "레이더 + 로켓"
-				prepared = p.techs.radar == true and p.techs.rocket == true
-			else
-				need = Config.TECHS[info.counter].name
-				prepared = p.techs[info.counter] == true
+			local tasks = GameLogic.disasterTasks(p, d.kind)
+			local prepared, names = true, {}
+			for _, t in ipairs(tasks) do
+				prepared = prepared and t.done
+				table.insert(names, t.name)
 			end
 			table.insert(list, {
 				kind = d.kind,
 				name = info.name,
-				counter = need,
+				counter = table.concat(names, " + "),
+				tasks = tasks,
 				prepared = prepared,
 				day = d.day,
 				daysLeft = d.day - p.day,
@@ -991,6 +1009,7 @@ function GameLogic.snapshot(p)
 		augmentOffer = p.augmentOffer,
 		rerollsLeft = p.rerollsLeft,
 		warnings = GameLogic.visibleWarnings(p),
+		asteroidTasks = GameLogic.disasterTasks(p, "asteroid"),
 		droughtDaysLeft = p.droughtDaysLeft,
 		canRadio = p.techs.radio == true,
 		hasRadar = p.techs.radar == true,

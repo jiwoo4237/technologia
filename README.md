@@ -21,7 +21,8 @@ rojo serve
 - 연구는 직접 가서: 연구 창에서 고르면 그 자리에 빛기둥이 서고, 가까이 가서 E로 연구한다 (서버가 거리를 확인)
 - 자원과 인구가 늘면 아이콘이 위쪽 칸으로 날아가고 숫자가 올라가는 연출
 - 증강 카드 15장 (3일마다 3장 중 1장, 리롤 1회). 그동안 고른 카드는 위쪽 바 아래에 늘 보이고, 누르면 설명이 열린다
-- 재난 5종 (가뭄, 역병, 지진, 외계인 침공, 소행성) + 예고, 대비 기술 안내, 화면 연출
+- 재난 5종 (가뭄, 역병, 지진, 외계인 침공, 소행성) + 대비 퀘스트(체크 목록), 화면 연출
+- 클래식 메들리 배경음, 버튼 소리, 기술 분야마다 다른 연구 소리 (따로 끌 수 있음)
 - 선택 사건 10종 (4일마다 하나, 대가와 확률이 있는 답 고르기)
 - 탐험지 5곳 (유적, 동굴, 샘, 운석 구덩이, 우주선. 판마다 나타나는 순서와 보상이 다름)
 - 하늘탑 4단계 (끝까지 올리고 30일을 버티면 황금 문명 결말)
@@ -56,6 +57,8 @@ src/
     Ending.client.lua       승리·패배 화면 연출과 소리
     Research.client.lua     연구 장소 표시와 길 안내
     Gains.lua               자원이 늘어날 때의 연출
+    Sfx.lua                 버튼 소리와 연구 소리
+    Music.client.lua        배경음 (클래식 메들리)
     Icons.lua               아이콘 (UI 도형으로 직접 그림)
     Art.lua                 일러스트 (3D 모형을 화면에 그림: 사건, 카드, 결말)
 tests/
@@ -115,6 +118,8 @@ bash setup/setup-mac.sh
 | src/client/Ending.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Ending |
 | src/client/Research.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Research |
 | src/client/Gains.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | ModuleScript | Gains |
+| src/client/Sfx.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | ModuleScript | Sfx |
+| src/client/Music.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Music |
 | src/client/HUD.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | HUD |
 
 이름이 정확히 같아야 `require`가 찾는다.
@@ -141,6 +146,13 @@ bash setup/setup-mac.sh
 ## 사이렌 소리 바꾸기
 
 기본은 Roblox에 들어 있는 효과음을 높낮이만 바꿔 쓴다. 다른 소리를 쓰려면 크리에이터 허브에 오디오를 올리고 번호를 `Config.SIREN_SOUND`에 넣는다.
+
+## 음원 출처
+
+모두 Roblox 크리에이터 스토어에 공개된 음원이고 번호는 `Config.MUSIC`과 `Config.SOUNDS`에 있다. Roblox 게임 안에서만 쓴다.
+
+- 음악: APM Music (`APMOfficial`). 사티 짐노페디 1번, 모차르트 아이네 클라이네 나흐트무지크 1악장, 드뷔시 달빛, 차이콥스키 갈대 피리의 춤, 베토벤 엘리제를 위하여, 그리그 산왕의 궁전에서
+- 효과음: Pro Sound Effects (`ProSoundEffects`)
 
 ## 배지 켜기
 

@@ -47,15 +47,16 @@ end
 -- 경보 띠: 양쪽에서 도는 사이렌과 재난 이름
 ---------------------------------------------------------------------
 local alertGui = make("ScreenGui", { Name = "SirenAlert", ResetOnSpawn = false, DisplayOrder = 5, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, playerGui)
-local band = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 0), Size = UDim2.new(0, 460, 0, 92), BackgroundColor3 = Color3.fromRGB(52, 12, 18), BackgroundTransparency = 0.08 }, alertGui)
+local band = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 0), Size = UDim2.new(0, 540, 0, 96), BackgroundColor3 = Color3.fromRGB(52, 12, 18), BackgroundTransparency = 0.08 }, alertGui)
 make("UICorner", { CornerRadius = UDim.new(0, 16) }, band)
 make("UIStroke", { Color = RED, Thickness = 3 }, band)
 local bandScale = make("UIScale", { Scale = 1 }, band)
 local title = make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.new(0, 100, 0, 14), Size = UDim2.new(1, -200, 0, 38), Font = Enum.Font.GothamBold, TextSize = 30, TextColor3 = Color3.fromRGB(255, 240, 236), Text = "" }, band)
-make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.new(0, 100, 0, 54), Size = UDim2.new(1, -200, 0, 22), Font = Enum.Font.GothamMedium, TextSize = 15, TextColor3 = Color3.fromRGB(255, 176, 160), Text = "재난 경보" }, band)
+-- 어떤 재난인지 한 줄로
+local detail = make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.new(0, 90, 0, 54), Size = UDim2.new(1, -180, 0, 26), Font = Enum.Font.GothamBold, TextSize = 18, TextColor3 = Color3.fromRGB(255, 196, 182), Text = "" }, band)
 
 local beams = {}
-for _, x in ipairs({ 50, 410 }) do
+for _, x in ipairs({ 50, 490 }) do
 	-- 가운데를 축으로 도는 불빛 두 줄기
 	local spin = make("Frame", { Name = "Beam", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.new(0, x, 0, 40), Size = UDim2.new(0, 150, 0, 26) }, band)
 	for side = 0, 1 do
@@ -85,6 +86,7 @@ local running = nil
 local function finish()
 	if running then running:Disconnect() end
 	running = nil
+	player:SetAttribute("SirenOn", nil) -- 배경음이 다시 커진다 (Music)
 	tintGui.Enabled = false
 	alertGui.Enabled = false
 	if custom then custom:Stop() end
@@ -95,13 +97,15 @@ local function ring(kind)
 	if player:GetAttribute("CivEnded") then return end
 	local info = Config.DISASTERS[kind]
 	title.Text = TEXT[kind] or (info.name .. " 발생!")
+	detail.Text = kind == "intercept" and "레이더와 요격 미사일이 소행성을 막아 냈어요" or info.alert
 	alertGui.Enabled = true
 	tintGui.Enabled = not player:GetAttribute("NoFlash")
 	-- 작은 화면에서는 띠를 줄인다
-	bandScale.Scale = math.clamp(alertGui.AbsoluteSize.X / 1280, 0.5, 1.2)
+	bandScale.Scale = math.clamp(alertGui.AbsoluteSize.X / 1280, 0.7, 1.2) -- 휴대폰에서도 설명이 읽히는 크기까지만
 	local sound = not player:GetAttribute("NoSiren")
 	if sound and custom then custom:Play() end
 
+	player:SetAttribute("SirenOn", true)
 	local time, nextTone, high = 0, 0, true
 	running = RunService.Heartbeat:Connect(function(dt)
 		time = time + dt
