@@ -251,7 +251,7 @@ function Art.object(parent, kind, id, props)
 		local v, camera, parts = newViewport(list)
 		v.BackgroundTransparency = 1
 		local center, radius = bounds(parts)
-		local dist = radius / math.sin(math.rad(FOV / 2)) * 0.7
+		local dist = radius / math.sin(math.rad(FOV / 2)) * 0.8
 		camera.CFrame = CFrame.lookAt(center + Vector3.new(-0.5, 0.45, -1).Unit * dist, center)
 		return v
 	end, parent, props)
