@@ -507,7 +507,7 @@ function GameLogic.startDay(p, day, rng)
 	for _, site in ipairs(p.sites) do
 		if not site.found and day >= site.day then
 			site.found = true
-			say(msgs, "탐험지 발견: " .. Config.SITES[site.id].name .. ". 탐험 탭이나 행성에서 살펴보세요.")
+			say(msgs, "탐험지 발견: " .. Config.SITES[site.id].name .. ". 왼쪽 탐험 창이나 행성에서 살펴보세요.")
 		end
 	end
 
@@ -913,7 +913,7 @@ function GameLogic.advice(p)
 	for _, w in ipairs(GameLogic.visibleWarnings(p)) do
 		if not w.prepared then return w.name .. "에 대비하려면: " .. w.counter .. " 연구" end
 	end
-	if p.pop > GameLogic.assignedWorkers(p) then return "쉬는 원시인을 직업 탭에서 배치하면 밤마다 자원이 쌓입니다" end
+	if p.pop > GameLogic.assignedWorkers(p) then return "왼쪽 직업 창에서 쉬는 원시인을 배치하면 밤마다 자원이 쌓입니다" end
 	for _, s in ipairs(p.sites) do
 		if s.found and not s.explored then return josa(Config.SITES[s.id].name, "을", "를") .. " 탐험해 보세요" end
 	end

@@ -24,11 +24,11 @@ if chatWindow then
 	chatWindow.WidthScale = 0.65 -- 가운데 팝업의 선택지를 가리지 않는 너비
 end
 
--- 기본 참가자 목록은 오른쪽 위라 재난 경고를 가린다. 다른 사람은 행성 탭에서 볼 수 있다.
+-- 기본 참가자 목록은 오른쪽 위라 재난 경고를 가린다. 다른 사람은 행성 창에서 볼 수 있다.
 game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 
 local state = nil
-local currentTab = "gather"
+local currentTab = nil -- 열려 있는 창 (nil이면 아이콘만 보인다)
 local logLines = {}
 local guideStep, guideDay, guideSeen = nil, 1, false -- 튜토리얼 단계, 그 단계를 시작한 날, 이미 봤는지
 
@@ -156,12 +156,22 @@ local screen = make("ScreenGui", { Name = "TechnologiaHUD", ResetOnSpawn = false
 -- 1280×662 화면을 기준으로 만들고, 작은 화면에서는 전체를 같은 비율로 줄인다
 local gui = make("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, screen)
 local uiScale = make("UIScale", { Scale = 1 }, gui)
+local centerShift = 0 -- 왼쪽 창과 겹치지 않게 위쪽 바와 팝업을 오른쪽으로 옮기는 거리
+local centerShifted = {} -- 함께 옮길 것들
+local function shiftCenter()
+	for _, f in ipairs(centerShifted) do
+		f.Position = UDim2.new(0.5, centerShift, 0, f.Position.Y.Offset)
+	end
+end
 local function fitScreen()
 	local size = (screen :: any).AbsoluteSize
 	if size.X <= 0 or size.Y <= 0 then return end
 	local k = math.clamp(math.min(size.X / 1280, size.Y / 662), 0.45, 1.3)
 	uiScale.Scale = k
 	gui.Size = UDim2.fromScale(1 / k, 1 / k)
+	-- 왼쪽 창은 400에서 끝나고 위쪽 바는 가운데에서 280까지 뻗는다. 넓은 화면이면 0
+	centerShift = math.max(0, 684 - size.X / k / 2)
+	shiftCenter()
 end
 screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitScreen)
 fitScreen()
@@ -175,6 +185,7 @@ local topBar = make("Frame", {
 	BackgroundTransparency = 0.12,
 	Visible = false,
 }, gui)
+table.insert(centerShifted, topBar)
 corner(topBar, 12)
 stroke(topBar)
 
@@ -225,23 +236,45 @@ end
 Icons.draw(topBar, "advice", 20, { Position = UDim2.new(0, 12, 0, 99) })
 local adviceLine = text(topBar, "", { Position = UDim2.new(0, 38, 0, 98), Size = UDim2.new(1, -50, 0, 22), TextSize = 13, TextColor3 = C.gold })
 
--- 왼쪽 행동 패널
-local leftPanel = make("Frame", {
+-- 왼쪽 아이콘 줄: 누르면 옆에 창이 열리고, 다시 누르면 닫힌다
+local TABS = {
+	{ id = "gather", name = "채집" },
+	{ id = "jobs", name = "직업" },
+	{ id = "research", name = "연구" },
+	{ id = "explore", name = "탐험" },
+	{ id = "planets", name = "행성" },
+}
+local render -- 아래에서 정의
+
+local tabBar = make("Frame", {
 	Position = UDim2.new(0, 10, 0, 8),
-	Size = UDim2.new(0, 340, 1, -262), -- 아래쪽은 채팅창 자리
+	Size = UDim2.new(0, 54, 0, #TABS * 50 + 4),
+	BackgroundColor3 = C.panel,
+	BackgroundTransparency = 0.12,
+	Visible = false,
+}, gui)
+corner(tabBar, 12)
+stroke(tabBar)
+
+-- 아이콘을 눌렀을 때 열리는 창
+local leftPanel = make("Frame", {
+	Position = UDim2.new(0, 70, 0, 8),
+	Size = UDim2.new(0, 330, 1, -262), -- 아래쪽은 채팅창 자리
 	BackgroundColor3 = C.panel,
 	BackgroundTransparency = 0.12,
 	Visible = false,
 }, gui)
 corner(leftPanel, 12)
 stroke(leftPanel)
-
-local tabBar = make("Frame", { BackgroundTransparency = 1, Position = UDim2.new(0, 8, 0, 8), Size = UDim2.new(1, -16, 0, 52) }, leftPanel)
-make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, tabBar)
+local panelTitle = text(leftPanel, "", { Position = UDim2.new(0, 14, 0, 8), Size = UDim2.new(1, -60, 0, 28), TextSize = 18, Font = Enum.Font.GothamBold })
+button(leftPanel, "×", true, function()
+	currentTab = nil
+	render()
+end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.new(0, 30, 0, 28), TextSize = 18, BackgroundColor3 = C.card })
 
 local content = make("ScrollingFrame", {
-	Position = UDim2.new(0, 8, 0, 68),
-	Size = UDim2.new(1, -16, 1, -76),
+	Position = UDim2.new(0, 8, 0, 42),
+	Size = UDim2.new(1, -12, 1, -50),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 6,
@@ -250,28 +283,25 @@ local content = make("ScrollingFrame", {
 }, leftPanel)
 listLayout(content, 6)
 
-local TABS = {
-	{ id = "gather", name = "채집" },
-	{ id = "jobs", name = "직업" },
-	{ id = "research", name = "연구" },
-	{ id = "explore", name = "탐험" },
-	{ id = "planets", name = "행성" },
-}
 local tabButtons = {}
-local render -- 아래에서 정의
+local tabDots = {} -- 창을 닫아 두어도 할 일이 있는 아이콘을 알 수 있게 하는 점
 
 for i, tab in ipairs(TABS) do
 	local b = make("TextButton", {
+		Name = "Tab_" .. tab.id,
 		Text = "",
 		BackgroundColor3 = C.card,
-		Size = UDim2.new(1 / #TABS, -5, 1, 0),
-		LayoutOrder = i,
+		Position = UDim2.new(0, 4, 0, 4 + (i - 1) * 50),
+		Size = UDim2.new(0, 46, 0, 46),
 	}, tabBar)
-	corner(b, 8)
-	Icons.draw(b, tab.id, 24, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6) })
-	text(b, tab.name, { Position = UDim2.new(0, 0, 0, 32), Size = UDim2.new(1, 0, 0, 16), TextSize = 12, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Center })
+	corner(b, 9)
+	Icons.draw(b, tab.id, 32, { Position = UDim2.new(0, 7, 0, 7) })
+	local dot = make("Frame", { BackgroundColor3 = C.gold, BorderSizePixel = 0, Position = UDim2.new(1, -13, 0, 3), Size = UDim2.new(0, 10, 0, 10), Visible = false, ZIndex = 3 }, b)
+	corner(dot, 5)
+	tabDots[tab.id] = dot
 	b.MouseButton1Click:Connect(function()
-		currentTab = tab.id
+		currentTab = currentTab ~= tab.id and tab.id or nil
+		content.CanvasPosition = Vector2.new(0, 0)
 		render()
 	end)
 	tabButtons[tab.id] = b
@@ -281,7 +311,7 @@ end
 local logPanel = make("Frame", {
 	AnchorPoint = Vector2.new(1, 1),
 	Position = UDim2.new(1, -10, 1, -10),
-	Size = UDim2.new(0, 345, 0, 230), -- 가운데 팝업(너비 560)과 겹치지 않는 너비
+	Size = UDim2.new(0, 300, 0, 230), -- 가운데 팝업(너비 560)과 겹치지 않는 너비
 	BackgroundColor3 = C.panel,
 	BackgroundTransparency = 0.25,
 	Visible = false, -- 첫 알림이 오면 보인다
@@ -348,6 +378,8 @@ local cardStrip = make("TextButton", {
 	BackgroundTransparency = 0.12,
 	Visible = false,
 }, gui)
+table.insert(centerShifted, cardStrip)
+shiftCenter()
 corner(cardStrip, 10)
 stroke(cardStrip)
 cardStrip.MouseButton1Click:Connect(function()
@@ -394,7 +426,7 @@ local function clear(frame)
 end
 
 ---------------------------------------------------------------------
--- 탭 내용
+-- 창 내용
 ---------------------------------------------------------------------
 -- 왼쪽에 그림 칸이 있는 카드
 local function artCard(height, order)
@@ -776,9 +808,9 @@ local HELP = {
 		{ "unrest", "사람이 많아지면 불만이 올라요. 100이 되면 문명이 무너집니다." },
 	} },
 	{ title = "하루에 할 일", lines = {
-		{ "gather", "채집: AP를 써서 자원을 모읍니다. 행성의 자원을 눌러도 돼요." },
+		{ "gather", "채집: 왼쪽 아이콘을 누르면 창이 열려요. 행성의 자원을 눌러도 돼요." },
 		{ "jobs", "직업: 쉬는 원시인을 배치하면 밤마다 자원이 쌓입니다." },
-		{ "research", "연구: 연구 탭에서 고르고, 빛기둥이 선 자리로 가서 E(휴대폰은 화면의 버튼)를 누르세요." },
+		{ "research", "연구: 배울 기술을 고르고, 빛기둥이 선 자리로 가서 E(휴대폰은 화면의 버튼)를 누르세요." },
 		{ "explore", "탐험: 새로 나타난 곳을 살피고 하늘탑을 올립니다." },
 		{ "moon", "다 했으면 하루 마치기를 누르세요." },
 	} },
@@ -898,13 +930,13 @@ local function renderOverlay()
 	overlay.Size = UDim2.new(0, small and 380 or 560, 0, 0)
 	if helpPage then
 		overlay.AnchorPoint = Vector2.new(0.5, 0.5)
-		overlay.Position = UDim2.new(0.5, 0, 0.5, 0)
+		overlay.Position = UDim2.new(0.5, phase == "running" and centerShift or 0, 0.5, 0)
 		overlay.Visible = true
 		renderHelp()
 		return
 	elseif showCards then
 		overlay.AnchorPoint = Vector2.new(0.5, 0.5)
-		overlay.Position = UDim2.new(0.5, 0, 0.5, 0)
+		overlay.Position = UDim2.new(0.5, centerShift, 0.5, 0)
 		overlay.Visible = true
 		renderCards()
 		return
@@ -914,7 +946,7 @@ local function renderOverlay()
 	elseif state and state.alive then
 		-- 사건과 카드는 위쪽 자원 바를 보면서 고를 수 있게 바로 아래에 둔다
 		overlay.AnchorPoint = Vector2.new(0.5, 0)
-		overlay.Position = UDim2.new(0.5, 0, 0, 144)
+		overlay.Position = UDim2.new(0.5, centerShift, 0, 144)
 	else
 		overlay.AnchorPoint = Vector2.new(0.5, 0.5)
 		overlay.Position = UDim2.new(0.5, 0, 0.5, 0)
@@ -1089,11 +1121,11 @@ end
 local GUIDE = {
 	{ icon = "star", text = "카드를 하나 고르세요. 이번 판 내내 도움이 됩니다.",
 		done = function() return #state.augments > 0 or not state.augmentOffer end },
-	{ icon = "gather", tab = "gather", text = "채집 탭에서 식량을 모아 보세요. 한 번에 AP 1을 씁니다.",
+	{ icon = "gather", tab = "gather", text = "왼쪽의 금색 테두리 아이콘(채집)을 눌러 식량을 모아 보세요. 한 번에 AP 1을 씁니다.",
 		done = function() return state.ap < state.maxAP end },
-	{ icon = "jobs", tab = "jobs", text = "직업 탭에서 + 를 눌러 쉬는 원시인을 식량 일꾼으로 보내세요.",
+	{ icon = "jobs", tab = "jobs", text = "이번에는 직업 아이콘을 누르고, + 를 눌러 쉬는 원시인을 식량 일꾼으로 보내세요.",
 		done = function() return state.idle < state.pop end },
-	{ icon = "research", tab = "research", text = "연구 탭에서 '불'을 고르고 빛기둥으로 가서 E를 누르세요. AP가 모자라면 하루를 마치고 이어서 하세요.",
+	{ icon = "research", tab = "research", text = "연구 아이콘에서 '불'을 고르고 빛기둥으로 가서 E를 누르세요. AP가 모자라면 하루를 마치고 이어서 하세요.",
 		done = function()
 			for _, t in ipairs(state.techs) do
 				if t.status == "done" then return true end
@@ -1151,7 +1183,8 @@ render = function()
 	renderWarnings()
 
 	local playing = state ~= nil and state.name ~= nil and state.alive and ReplicatedStorage:GetAttribute("Phase") == "running"
-	leftPanel.Visible = playing
+	tabBar.Visible = playing
+	leftPanel.Visible = playing and currentTab ~= nil
 	player:SetAttribute("CivEnded", state ~= nil and state.alive == false) -- 경보 띠가 결말 창을 가리지 않게 (Siren)
 	-- 팝업이 떠 있으면 버튼이 겹치지 않게 숨긴다
 	readyButton.Visible = playing and not overlay.Visible
@@ -1167,7 +1200,20 @@ render = function()
 	for id, b in pairs(tabButtons) do
 		b.BackgroundColor3 = id == currentTab and C.button or C.card
 	end
+	tabDots.jobs.Visible = state.idle > 0
+	tabDots.research.Visible = false
+	for _, t in ipairs(state.techs) do
+		if t.status == "available" and state.ap >= state.researchAP and canAfford(t.cost) then tabDots.research.Visible = true end
+	end
+	tabDots.explore.Visible = false
+	for _, s in ipairs(state.sites) do
+		if not s.explored and state.ap >= state.exploreAP then tabDots.explore.Visible = true end
+	end
 	clear(content)
+	if not currentTab then return end
+	for _, tab in ipairs(TABS) do
+		if tab.id == currentTab then panelTitle.Text = tab.name end
+	end
 	if currentTab == "gather" then
 		renderGather()
 	elseif currentTab == "jobs" then
@@ -1192,7 +1238,7 @@ local function showChanges(old, new)
 	local wait = 0
 	for i, r in ipairs(Config.RESOURCES) do
 		local change = new.res[r] - old.res[r]
-		local x, y = -220 + (i - 1) * 110, 83 -- 자원 칸 가운데 (topBar 위치 + 칸 위치)
+		local x, y = centerShift - 220 + (i - 1) * 110, 83 -- 자원 칸 가운데 (topBar 위치 + 칸 위치)
 		local id = (rollId[r] or 0) + 1
 		if change > 0 then
 			rollId[r] = id
@@ -1215,9 +1261,9 @@ local function showChanges(old, new)
 	end
 	local people = new.pop - old.pop
 	if people > 0 then
-		Gains.gain(fxLayer, popChip.chip, "people", people, 69, 39, wait, function() end)
+		Gains.gain(fxLayer, popChip.chip, "people", people, centerShift + 69, 39, wait, function() end)
 	elseif people < 0 then
-		Gains.lose(fxLayer, -people, 69, 39)
+		Gains.lose(fxLayer, -people, centerShift + 69, 39)
 	end
 end
 
