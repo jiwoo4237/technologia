@@ -256,7 +256,9 @@ ActionRemote.OnServerEvent:Connect(function(player, action, arg1, arg2)
 		elseif st.broadcastDay == st.day then
 			ok, result = false, "라디오 방송은 하루에 한 번입니다"
 		else
-			local text = string.sub(arg1, 1, 120)
+			-- 한글이 중간에서 잘리지 않게 글자 단위로 60자까지
+			local cut = utf8.len(arg1) and utf8.offset(arg1, 61)
+			local text = cut and string.sub(arg1, 1, cut - 1) or string.sub(arg1, 1, 240)
 			local filtered = filterText(player, text)
 			if filtered and #filtered > 0 then
 				st.broadcastDay = st.day
@@ -358,7 +360,10 @@ local function resetToLobby()
 	setAttr("Day", 0)
 	LobbyBuilder.setMood("lobby")
 	for _, player in ipairs(Players:GetPlayers()) do
-		player:LoadCharacter()
+		-- 불러오는 사이에 나간 플레이어가 있어도 메인 루프가 멈추지 않게 한다
+		task.spawn(function()
+			pcall(function() player:LoadCharacter() end)
+		end)
 	end
 	pushAll()
 end

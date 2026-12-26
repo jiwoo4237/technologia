@@ -13,7 +13,7 @@ Config.LOBBY_SECONDS = 30       -- 첫 플레이어 입장 후 자동 시작까�
 Config.MAX_PLAYERS = 4
 
 -- Studio에서 빠르게 테스트할 때 true로 바꾸면 하루가 15초가 된다.
-Config.FAST_TEST = true
+Config.FAST_TEST = false
 if Config.FAST_TEST then
 	Config.DAY_SECONDS = 15
 	Config.NIGHT_SECONDS = 2
@@ -81,7 +81,7 @@ Config.PLANETS = {
 		desc = "화산 행성. 금속이 풍부하지만 식량이 부족하다.",
 		color = { 140, 72, 52 },
 		gatherBonus = { metal = 1, stone = 1, food = -1 },
-		startBonus = { stone = 10 },
+		startBonus = { stone = 10, food = 10 },
 	},
 	{
 		id = "glacia",
