@@ -4,6 +4,7 @@
 local Workspace = game:GetService("Workspace")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Shapes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Shapes"))
 
 local PlanetBuilder = {}
@@ -152,7 +153,7 @@ function PlanetBuilder.build(slot, planet, ownerName, resourceNames, onClick)
 				label(node, resourceNames[r], 120, 6)
 			end
 			local click = Instance.new("ClickDetector")
-			click.MaxActivationDistance = 40
+			click.MaxActivationDistance = Config.CLICK_DISTANCE
 			click.Parent = node
 			click.MouseClick:Connect(function(player)
 				onClick(player, slot, r)
@@ -184,7 +185,7 @@ local function updateSites(slot, info, st, siteData, onSiteClick)
 			local parts = Shapes.make(Shapes.SITES[site.id], base, m)
 			local gui = label(parts[1], siteData[site.id].name .. " (클릭해서 탐험)", 220, 12)
 			local click = Instance.new("ClickDetector")
-			click.MaxActivationDistance = 45
+			click.MaxActivationDistance = Config.CLICK_DISTANCE
 			click.Parent = m
 			click.MouseClick:Connect(function(player)
 				onSiteClick(player, slot, site.id)

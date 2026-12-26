@@ -157,7 +157,8 @@ end
 
 do -- 데이터가 서로 맞는지
 	check(#Config.AUGMENT_ORDER == 15, "증강 카드 15장")
-	for _, id in ipairs(Config.AUGMENT_ORDER) do check(Config.AUGMENTS[id], "카드 데이터: " .. id) end
+	for _, id in ipairs(Config.AUGMENT_ORDER) do check(Config.AUGMENTS[id] and #Config.AUGMENTS[id].stats >= 1, "카드 데이터: " .. id) end
+	check(Config.SIREN_PULSES_PER_SECOND <= 1, "붉은 화면은 1초에 한 번 이하로 깜빡인다")
 	for _, id in ipairs(Config.ENDING_ORDER) do check(Config.ENDINGS[id] and Config.BADGES[id], "결말 데이터: " .. id) end
 	for _, d in ipairs(Config.RANDOM_DISASTERS) do check(Config.TECHS[Config.DISASTERS[d.kind].counter], "대비 기술: " .. d.kind) end
 	for _, id in ipairs(Config.EVENT_ORDER) do

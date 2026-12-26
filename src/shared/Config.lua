@@ -21,6 +21,18 @@ if Config.FAST_TEST then
 end
 
 ---------------------------------------------------------------------
+-- 날아다니기와 재난 경보
+---------------------------------------------------------------------
+Config.FLY_SPEED = 60
+Config.FLY_HEIGHT = 130          -- 땅에서 이 높이까지 난다
+Config.FLY_RANGE = 170           -- 행성 가운데에서 이 거리까지 난다 (행성 반지름 120)
+Config.CLICK_DISTANCE = 160      -- 날면서도 자원과 탐험지를 누를 수 있는 거리
+
+Config.SIREN_SECONDS = 4.5
+Config.SIREN_PULSES_PER_SECOND = 0.7 -- 빛에 민감한 사람을 위해 1보다 크게 올리지 않는다
+Config.SIREN_SOUND = 0           -- 직접 올린 사이렌 소리 번호. 0이면 Roblox 기본 효과음을 쓴다
+
+---------------------------------------------------------------------
 -- 자원
 ---------------------------------------------------------------------
 Config.RESOURCES = { "food", "wood", "stone", "metal", "energy" }
@@ -138,23 +150,24 @@ Config.AUGMENT_EVERY = 3
 Config.AUGMENT_CHOICES = 3
 Config.AUGMENT_REROLLS = 1
 
+-- stats는 카드에 아이콘과 함께 보이는 값: { 아이콘, 글자, 좋은 변화인지 }
 Config.AUGMENTS = {
-	harvest   = { name = "풍년",       kind = "생산", desc = "식량 생산 +30%" },
-	division  = { name = "분업",       kind = "생산", desc = "일꾼 1명당 생산 +1" },
-	fertility = { name = "다산",       kind = "생산", desc = "인구 증가 속도 2배" },
-	genius    = { name = "천재 탄생",  kind = "연구", desc = "다음 연구 1개의 자원 비용 무료" },
-	curiosity = { name = "호기심",     kind = "연구", desc = "연구 AP 비용 -1" },
-	wall      = { name = "방벽",       kind = "방어", desc = "다음 재난 피해 -50% (소행성 제외)" },
-	prophet   = { name = "예언자",     kind = "방어", desc = "재난 예고가 2일 빨라짐" },
-	gambler   = { name = "도박꾼",     kind = "위험 감수", desc = "매일 AP +3, 대신 매일 10% 확률로 자원 손실" },
+	harvest   = { name = "풍년",       kind = "생산", desc = "식량 생산 +30%", stats = { { "food", "+30%", true } } },
+	division  = { name = "분업",       kind = "생산", desc = "일꾼 1명당 생산 +1", stats = { { "jobs", "+1", true } } },
+	fertility = { name = "다산",       kind = "생산", desc = "인구 증가 속도 2배", stats = { { "people", "×2", true } } },
+	genius    = { name = "천재 탄생",  kind = "연구", desc = "다음 연구 1개의 자원 비용 무료", stats = { { "research", "무료", true } } },
+	curiosity = { name = "호기심",     kind = "연구", desc = "연구 AP 비용 -1", stats = { { "ap", "-1", true } } },
+	wall      = { name = "방벽",       kind = "방어", desc = "다음 재난 피해 -50% (소행성 제외)", stats = { { "drought", "-50%", true } } },
+	prophet   = { name = "예언자",     kind = "방어", desc = "재난 예고가 2일 빨라짐", stats = { { "advice", "2일 빨리", true } } },
+	gambler   = { name = "도박꾼",     kind = "위험 감수", desc = "매일 AP +3, 대신 매일 10% 확률로 자원 손실", stats = { { "ap", "+3", true }, { "stone", "가끔 손실", false } } },
 
-	forest    = { name = "숲의 은총",   kind = "생산", desc = "나무·돌 채집량 +2" },
-	artisan   = { name = "장인 정신",   kind = "생산", desc = "금속·에너지 일꾼 생산 +1" },
-	stardust  = { name = "별똥별 조각", kind = "생산", desc = "즉시 식량·나무·돌 +15, 금속 +5" },
-	explorer  = { name = "탐험가의 피", kind = "탐험", desc = "탐험 AP 비용 -1, 탐험으로 얻는 자원 +50%" },
-	peace     = { name = "평화의 노래", kind = "안정", desc = "매일 불만 -4" },
-	shelter   = { name = "지하 도시",   kind = "방어", desc = "인구 상한 +10, 지진 피해 절반" },
-	mobilize  = { name = "총동원",      kind = "위험 감수", desc = "일꾼 생산 +30%, 대신 매일 불만 +5" },
+	forest    = { name = "숲의 은총",   kind = "생산", desc = "나무·돌 채집량 +2", stats = { { "wood", "+2", true }, { "stone", "+2", true } } },
+	artisan   = { name = "장인 정신",   kind = "생산", desc = "금속·에너지 일꾼 생산 +1", stats = { { "metal", "+1", true }, { "energy", "+1", true } } },
+	stardust  = { name = "별똥별 조각", kind = "생산", desc = "즉시 식량·나무·돌 +15, 금속 +5", stats = { { "food", "+15", true }, { "wood", "+15", true }, { "stone", "+15", true }, { "metal", "+5", true } } },
+	explorer  = { name = "탐험가의 피", kind = "탐험", desc = "탐험 AP 비용 -1, 탐험으로 얻는 자원 +50%", stats = { { "explore", "+50%", true } } },
+	peace     = { name = "평화의 노래", kind = "안정", desc = "매일 불만 -4", stats = { { "unrest", "-4", true } } },
+	shelter   = { name = "지하 도시",   kind = "방어", desc = "인구 상한 +10, 지진 피해 절반", stats = { { "people", "+10", true }, { "earthquake", "-50%", true } } },
+	mobilize  = { name = "총동원",      kind = "위험 감수", desc = "일꾼 생산 +30%, 대신 매일 불만 +5", stats = { { "jobs", "+30%", true }, { "unrest", "+5", false } } },
 }
 
 -- 카드 효과 숫자

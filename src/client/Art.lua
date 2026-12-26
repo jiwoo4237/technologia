@@ -82,8 +82,10 @@ end
 
 local function crystal(x, z, s, color)
 	return {
-		{ "box", { 0.8 * s, 3 * s, 0.8 * s }, { x, 1.3 * s, z }, color, "Neon", { 10, 20, 14 } },
-		{ "box", { 0.6 * s, 2 * s, 0.6 * s }, { x + 1 * s, 0.8 * s, z }, color, "Neon", { -8, 0, -22 } },
+		-- 가운데 큰 기둥과 양옆 작은 기둥. 빛나는 재질은 하얗게 떠서 쓰지 않는다
+		{ "box", { 1 * s, 3.4 * s, 1 * s }, { x, 1.6 * s, z }, color, "SmoothPlastic", { 0, 35, 0 } },
+		{ "box", { 0.7 * s, 2 * s, 0.7 * s }, { x + 0.8 * s, 0.9 * s, z - 0.3 * s }, color, "SmoothPlastic", { 0, 20, 10 } },
+		{ "box", { 0.7 * s, 1.5 * s, 0.7 * s }, { x - 0.8 * s, 0.7 * s, z - 0.3 * s }, color, "SmoothPlastic", { 0, 50, -10 } },
 	}
 end
 

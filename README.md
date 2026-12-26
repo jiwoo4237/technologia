@@ -24,6 +24,9 @@ rojo serve
 - 하늘탑 4단계 (끝까지 올리고 30일을 버티면 황금 문명 결말)
 - 인구·직업·시대에 따라 바뀌는 주민이 행성을 돌아다님, 낮밤 변화
 - 다음에 할 일을 알려 주는 조언 한 줄
+- 튜토리얼: 첫 판에 따라 하는 5단계 안내, 언제든 볼 수 있는 게임 방법 4쪽
+- 행성 위 날아다니기 (F 키 또는 날기 버튼, Space 위로, C 아래로)
+- 재난 경보: 내 행성에 재난이 오면 붉은 화면과 사이렌 (게임 방법 창에서 각각 끌 수 있음)
 - 결말 도감, 문명 점수와 최고 점수 저장 (DataStore)
 - 결말 5종 (황금 문명, 개인 생존 승리, 멀티 승리, 행성 소멸, 문명 멸종)
 - 멀티: 각자 행성 하나, 레이더로 다른 행성 탐지, 미사일 공격, 라디오 방송, 보급 로켓
@@ -45,6 +48,8 @@ src/
   client/      → StarterPlayer.StarterPlayerScripts.Client
     HUD.client.lua          화면
     World.client.lua        주민과 재난 연출
+    Fly.client.lua          날아다니기
+    Siren.client.lua        재난 경보 화면과 소리
     Icons.lua               아이콘 (UI 도형으로 직접 그림)
     Art.lua                 일러스트 (3D 모형을 화면에 그림: 사건, 카드, 결말)
 tests/
@@ -99,6 +104,8 @@ bash setup/setup-mac.sh
 | src/client/Art.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | ModuleScript | Art |
 | src/server/SaveStore.lua | ServerScriptService › Server(Folder) | ModuleScript | SaveStore |
 | src/client/World.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | World |
+| src/client/Fly.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Fly |
+| src/client/Siren.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Siren |
 | src/client/HUD.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | HUD |
 
 이름이 정확히 같아야 `require`가 찾는다.
@@ -114,6 +121,10 @@ bash setup/setup-mac.sh
 
 봇 200판 시뮬레이션에서 레이더+미사일 완성은 능숙한 봇이 중앙값 Day 19, AP를 허비하고 탐험을 모르는 서툰 봇이 Day 22이고, 소행성은 Day 20–28에 온다.
 능숙한 봇은 거의 다 황금 문명, 서툰 봇은 약 80%가 생존한다. 너무 어렵거나 쉬우면 `Config.lua`의 4시대 기술 비용부터, 황금 문명 난이도는 `Config.WONDER`의 비용으로 조정한다.
+
+## 사이렌 소리 바꾸기
+
+기본은 Roblox에 들어 있는 효과음을 높낮이만 바꿔 쓴다. 다른 소리를 쓰려면 크리에이터 허브에 오디오를 올리고 번호를 `Config.SIREN_SOUND`에 넣는다.
 
 ## 배지 켜기
 

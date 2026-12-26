@@ -57,7 +57,7 @@ local function stars(parent)
 		Color3.fromRGB(180, 210, 255),
 		Color3.fromRGB(255, 230, 170),
 	}
-	for _ = 1, 140 do
+	for _ = 1, 50 do
 		local s = rng:NextNumber(0.3, 0.9)
 		part({
 			Name = "Star",
@@ -72,67 +72,20 @@ local function stars(parent)
 	end
 end
 
--- 둥둥 떠 있는 작은 행성들 (게임에 나오는 세 행성의 색)
-local function floatingPlanets(parent)
-	local list = {
-		{ color = Color3.fromRGB(90, 170, 80), size = 14, offset = Vector3.new(-45, 10, -40) },
-		{ color = Color3.fromRGB(150, 60, 40), size = 10, offset = Vector3.new(50, -15, -30) },
-		{ color = Color3.fromRGB(190, 225, 240), size = 12, offset = Vector3.new(30, 20, 50) },
-	}
-	for i, info in ipairs(list) do
-		local planet = part({
-			Name = "MiniPlanet" .. i,
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(info.size, info.size, info.size),
-			Position = CENTER + info.offset,
-			Color = info.color,
-			Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		}, parent)
-		local ring = part({
-			Name = "Ring",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.4, info.size * 1.7, info.size * 1.7),
-			CFrame = CFrame.new(planet.Position) * CFrame.Angles(0, 0, math.rad(80)),
-			Color = Color3.fromRGB(230, 220, 255),
-			Material = Enum.Material.Neon,
-			Transparency = 0.6,
-			CanCollide = false,
-		}, parent)
-		-- 천천히 위아래로 둥실둥실
-		local info2 = TweenInfo.new(4 + i, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
-		local up = Vector3.new(0, 4, 0)
-		TweenService:Create(planet, info2, { Position = planet.Position + up }):Play()
-		TweenService:Create(ring, info2, { CFrame = ring.CFrame + up }):Play()
-	end
-end
-
-local function sign(parent)
-	local anchor = part({ Name = "Sign", Size = Vector3.new(1, 1, 1), Transparency = 1, CanCollide = false, Position = CENTER + Vector3.new(0, 18, -60) }, parent)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.new(0, 420, 0, 90)
-	gui.MaxDistance = 400
-	gui.Adornee = anchor
-	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, 0, 0.6, 0)
-	title.BackgroundTransparency = 1
-	title.TextScaled = true
-	title.Font = Enum.Font.GothamBold
-	title.TextColor3 = Color3.fromRGB(255, 255, 255)
-	title.TextStrokeTransparency = 0.3
-	title.Text = "테크놀로지아"
-	title.Parent = gui
-	local sub = Instance.new("TextLabel")
-	sub.Position = UDim2.new(0, 0, 0.6, 0)
-	sub.Size = UDim2.new(1, 0, 0.4, 0)
-	sub.BackgroundTransparency = 1
-	sub.TextScaled = true
-	sub.Font = Enum.Font.GothamMedium
-	sub.TextColor3 = Color3.fromRGB(190, 200, 255)
-	sub.TextStrokeTransparency = 0.5
-	sub.Text = "우주 대기실 · 스페이스로 위로 헤엄"
-	sub.Parent = gui
-	gui.Parent = anchor
+-- 멀리 떠 있는 행성 하나
+local function floatingPlanet(parent)
+	local planet = part({
+		Name = "MiniPlanet",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(26, 26, 26),
+		Position = CENTER + Vector3.new(0, 2, -58),
+		Color = Color3.fromRGB(90, 170, 80),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+	}, parent)
+	-- 천천히 위아래로 둥실둥실
+	local info = TweenInfo.new(6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+	TweenService:Create(planet, info, { Position = planet.Position + Vector3.new(0, 4, 0) }):Play()
 end
 
 function LobbyBuilder.build()
@@ -151,8 +104,7 @@ function LobbyBuilder.build()
 
 	walls(folder)
 	stars(folder)
-	floatingPlanets(folder)
-	sign(folder)
+	floatingPlanet(folder)
 
 	-- 어두운 우주에서도 캐릭터가 보이게 가운데 조명
 	local lamp = part({ Name = "Lamp", Size = Vector3.new(1, 1, 1), Transparency = 1, CanCollide = false, Position = CENTER }, folder)

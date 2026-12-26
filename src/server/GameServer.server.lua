@@ -356,6 +356,7 @@ local function startGame()
 		slots[player] = i
 		PlanetBuilder.build(i, planet, player.DisplayName, Config.RESOURCE_NAMES, onPlanetClick)
 		moveToPlanet(player)
+		player:SetAttribute("Home", PlanetBuilder.surface(i)) -- 클라이언트의 날기와 재난 경보가 읽는다
 		sendLog(player, "당신의 행성은 " .. planet.name .. "입니다. " .. planet.desc)
 	end
 	isMulti = #players >= 2
@@ -415,6 +416,7 @@ local function resetToLobby()
 	setAttr("Day", 0)
 	LobbyBuilder.setMood("lobby")
 	for _, player in ipairs(Players:GetPlayers()) do
+		player:SetAttribute("Home", nil)
 		-- 불러오는 사이에 나간 플레이어가 있어도 메인 루프가 멈추지 않게 한다
 		task.spawn(function()
 			pcall(function() player:LoadCharacter() end)
