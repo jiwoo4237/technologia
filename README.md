@@ -22,7 +22,7 @@ rojo serve
 - 자원과 인구가 늘면 아이콘이 위쪽 칸으로 날아가고 숫자가 올라가는 연출
 - 증강 카드 15장 (3일마다 3장 중 1장, 리롤 1회). 그동안 고른 카드는 위쪽 바 아래에 늘 보이고, 누르면 설명이 열린다
 - 재난 5종 (가뭄, 역병, 지진, 외계인 침공, 소행성) + 대비 퀘스트(체크 목록), 화면 연출
-- 클래식 메들리 배경음, 버튼 소리, 기술 분야마다 다른 연구 소리 (따로 끌 수 있음)
+- 클래식 메들리 배경음, 버튼 소리, 기술 분야마다 다른 연구 소리 (스피커 버튼에서 크기를 따로 조절)
 - 선택 사건 10종 (4일마다 하나, 대가와 확률이 있는 답 고르기)
 - 탐험지 5곳 (유적, 동굴, 샘, 운석 구덩이, 우주선. 판마다 나타나는 순서와 보상이 다름)
 - 하늘탑 4단계 (끝까지 올리고 30일을 버티면 황금 문명 결말)
@@ -57,6 +57,7 @@ src/
     Ending.client.lua       승리·패배 화면 연출과 소리
     Research.client.lua     연구 장소 표시와 길 안내
     Gains.lua               자원이 늘어날 때의 연출
+    Volume.lua              배경음과 효과음 크기
     Sfx.lua                 버튼 소리와 연구 소리
     Music.client.lua        배경음 (클래식 메들리)
     Icons.lua               아이콘 (UI 도형으로 직접 그림)
@@ -118,6 +119,7 @@ bash setup/setup-mac.sh
 | src/client/Ending.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Ending |
 | src/client/Research.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Research |
 | src/client/Gains.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | ModuleScript | Gains |
+| src/client/Volume.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | ModuleScript | Volume |
 | src/client/Sfx.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | ModuleScript | Sfx |
 | src/client/Music.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Music |
 | src/client/HUD.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | HUD |

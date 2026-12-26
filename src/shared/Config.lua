@@ -38,35 +38,37 @@ Config.SIREN_SOUND = 0           -- 직접 올린 사이렌 소리 번호. 0이�
 --   효과음은 Pro Sound Effects(ProSoundEffects 계정), 음악은 APM Music(APMOfficial 계정)
 -- seconds: 이만큼 들려준 뒤 줄인다 (없으면 끝까지)
 ---------------------------------------------------------------------
+-- volume: 음원마다 녹음 크기가 달라서, 게임에서 비슷한 크기로 들리게 맞춘 값
 Config.SOUNDS = {
-	click  = { id = 9119717523, volume = 0.35 },               -- Switch Click On Or Off Toggle Button 2
-	crowd  = { id = 9120973900, volume = 0.35, seconds = 1.8 }, -- Wrestling Crowd 2
-	fire   = { id = 9112780438, volume = 0.9, seconds = 2.2 },  -- Fireplace Constant Burning Flame 2
-	chisel = { id = 9118579978, volume = 0.5 },                -- Rock Chiseling 13
-	dig    = { id = 9114083537, volume = 0.6 },                -- Dirt Dig Dirt Throws From Shovel 6
-	page   = { id = 9118835414, volume = 0.8 },                -- Scrapbook Open And Turn Pages 2
-	anvil  = { id = 9113447467, volume = 0.45 },               -- Blacksmith Anvil Hammer Hits 16
-	water  = { id = 9126198438, volume = 0.7, seconds = 2 },    -- Water Pour Leaf Small Stream Dripping Splatt
-	glass  = { id = 9113559637, volume = 0.5 },                -- Bowl Tap Hitting Whisk On Glass 1
-	steam  = { id = 9116495722, volume = 0.45, seconds = 2 },   -- Medium Pressure Air Release 2
-	gears  = { id = 9118047781, volume = 0.5 },                -- Ratchet Wrench Gear Winding 3
-	zap    = { id = 9114277757, volume = 0.4 },                -- Electric Zaps 12
-	radio  = { id = 9118026602, volume = 0.45 },               -- Radio Static 1
-	blast  = { id = 9120503525, volume = 0.5 },                -- Water Burst Boom Blast Some Whirring Hum 1
-	beep   = { id = 9126201538, volume = 0.3, seconds = 1.2 },  -- Wavering Tone Fast Chirp High Pitch Constant
-	energy = { id = 9116939319, volume = 0.5, seconds = 2.2 },  -- Missile Air Constant Phasey Synth 2
-	servo  = { id = 9118329245, volume = 0.5 },                -- Robot Servo 6
+	click  = { id = 9119717523, volume = 0.22 },               -- Switch Click On Or Off Toggle Button 2
+	crowd  = { id = 9120973900, volume = 0.34, seconds = 1.8 }, -- Wrestling Crowd 2
+	fire   = { id = 9112780438, volume = 3, seconds = 2.2 },  -- Fireplace Constant Burning Flame 2
+	chisel = { id = 9118579978, volume = 0.21 },                -- Rock Chiseling 13
+	dig    = { id = 9114083537, volume = 0.54 },                -- Dirt Dig Dirt Throws From Shovel 6
+	page   = { id = 9118835414, volume = 0.77 },                -- Scrapbook Open And Turn Pages 2
+	anvil  = { id = 9113447467, volume = 0.26 },               -- Blacksmith Anvil Hammer Hits 16
+	water  = { id = 9126198438, volume = 3.5, seconds = 2 },    -- Water Pour Leaf Small Stream Dripping Splatt
+	glass  = { id = 9113559637, volume = 1.1 },                -- Bowl Tap Hitting Whisk On Glass 1
+	steam  = { id = 9116495722, volume = 1.1, seconds = 2 },   -- Medium Pressure Air Release 2
+	gears  = { id = 9118047781, volume = 0.43 },                -- Ratchet Wrench Gear Winding 3
+	zap    = { id = 9114277757, volume = 0.75 },                -- Electric Zaps 12
+	radio  = { id = 9118026602, volume = 0.49 },               -- Radio Static 1
+	blast  = { id = 9120503525, volume = 0.16 },                -- Water Burst Boom Blast Some Whirring Hum 1
+	beep   = { id = 9126201538, volume = 0.45, seconds = 1.2 },  -- Wavering Tone Fast Chirp High Pitch Constant
+	energy = { id = 9116939319, volume = 0.7, seconds = 2.2 },  -- Missile Air Constant Phasey Synth 2
+	servo  = { id = 9118329245, volume = 1.1 },                -- Robot Servo 6
 }
 
 Config.MUSIC = {
-	{ id = 1837474061, name = "짐노페디 1번", composer = "사티" },
-	{ id = 1842148154, name = "아이네 클라이네 나흐트무지크 1악장", composer = "모차르트" },
-	{ id = 1837474332, name = "달빛", composer = "드뷔시" },
-	{ id = 1846627783, name = "호두까기 인형: 갈대 피리의 춤", composer = "차이콥스키" },
-	{ id = 1837626326, name = "엘리제를 위하여", composer = "베토벤" },
-	{ id = 1842150841, name = "페르 귄트: 산왕의 궁전에서", composer = "그리그" },
+	{ id = 1837474061, volume = 1.8, name = "짐노페디 1번", composer = "사티" },
+	{ id = 1842148154, volume = 0.8, name = "아이네 클라이네 나흐트무지크 1악장", composer = "모차르트" },
+	{ id = 1837474332, volume = 1.8, name = "달빛", composer = "드뷔시" },
+	{ id = 1846627783, volume = 0.5, name = "호두까기 인형: 갈대 피리의 춤", composer = "차이콥스키" },
+	{ id = 1837626326, volume = 0.5, name = "엘리제를 위하여", composer = "베토벤" },
+	{ id = 1842150841, volume = 1, name = "페르 귄트: 산왕의 궁전에서", composer = "그리그" },
 }
 Config.MUSIC_VOLUME = 0.22
+Config.DEFAULT_VOLUME = { music = 0.35, effects = 0.4 } -- 처음 소리 크기 (0~1). 게임 안에서 각자 조절한다
 Config.MUSIC_SECONDS = 80            -- 한 곡을 이만큼 들려주고 다음 곡으로
 Config.MUSIC_FADE = 4                -- 곡이 겹치며 바뀌는 시간
 

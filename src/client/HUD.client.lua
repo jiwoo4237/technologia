@@ -2,6 +2,7 @@
 -- 서버가 보내준 상태로 화면을 다시 그린다. 모든 판정은 서버가 한다.
 
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
@@ -15,6 +16,7 @@ local Icons = require(script.Parent:WaitForChild("Icons"))
 local Art = require(script.Parent:WaitForChild("Art"))
 local Gains = require(script.Parent:WaitForChild("Gains"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local Volume = require(script.Parent:WaitForChild("Volume"))
 
 -- 기본 채팅창은 왼쪽 위라 행동 패널을 가린다. 왼쪽 아래로 옮긴다.
 local TextChatService = game:GetService("TextChatService")
@@ -302,6 +304,77 @@ for i, tab in ipairs(TABS) do
 	end)
 	tabButtons[tab.id] = b
 end
+
+-- 소리 크기: 아이콘 줄 아래 스피커 버튼. 대기실에서도 보인다
+local volumePanel = make("Frame", {
+	Position = UDim2.new(0, 70, 0, 270),
+	Size = UDim2.new(0, 282, 0, 124),
+	BackgroundColor3 = C.panel,
+	Visible = false,
+	ZIndex = 7,
+}, gui)
+corner(volumePanel, 12)
+stroke(volumePanel, C.gold)
+
+local volumeButton = button(gui, "", true, function()
+	volumePanel.Visible = not volumePanel.Visible
+end, { Name = "VolumeButton", Position = UDim2.new(0, 10, 0, 270), Size = UDim2.new(0, 54, 0, 48), BackgroundColor3 = C.panel, ZIndex = 7 })
+corner(volumeButton, 12)
+stroke(volumeButton)
+Icons.draw(volumeButton, "speaker", 30, { Position = UDim2.new(0, 12, 0, 9) })
+
+local function volumeSlider(y, title, name)
+	local group = Volume[name]
+	text(volumePanel, title, { Position = UDim2.new(0, 14, 0, y), Size = UDim2.new(0, 120, 0, 20), Font = Enum.Font.GothamBold })
+	local value = text(volumePanel, "", { Position = UDim2.new(1, -94, 0, y), Size = UDim2.new(0, 80, 0, 20), Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.gold })
+	local area = make("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.new(0, 52, 0, y + 21), Size = UDim2.new(1, -104, 0, 30) }, volumePanel)
+	local bar = make("Frame", { BackgroundColor3 = C.buttonOff, Position = UDim2.new(0, 0, 0, 11), Size = UDim2.new(1, 0, 0, 8) }, area)
+	corner(bar, 4)
+	local fill = make("Frame", { BackgroundColor3 = C.button, Size = UDim2.fromScale(0, 1) }, bar)
+	corner(fill, 4)
+	local knob = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.text, Size = UDim2.new(0, 20, 0, 20), ZIndex = 2 }, bar)
+	corner(knob, 10)
+
+	local function show()
+		local v = group.Volume
+		value.Text = v <= 0 and "꺼짐" or math.floor(v * 100 + 0.5) .. "%"
+		fill.Size = UDim2.fromScale(v, 1)
+		knob.Position = UDim2.fromScale(v, 0.5)
+	end
+	local function change(v)
+		Volume.set(name, v)
+		show()
+	end
+	for _, s in ipairs({ { "-", 14, -0.05 }, { "+", 238, 0.05 } }) do
+		button(volumePanel, s[1], true, function() change(group.Volume + s[3]) end, { Position = UDim2.new(0, s[2], 0, y + 21), Size = UDim2.new(0, 30, 0, 30), TextSize = 18, BackgroundColor3 = C.card })
+	end
+
+	-- 막대를 누르거나 끌어서 바꾼다 (마우스, 손가락)
+	local drag = nil
+	local function follow(input)
+		change((input.Position.X - area.AbsolutePosition.X) / area.AbsoluteSize.X)
+	end
+	area.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			drag = input
+			follow(input)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if drag and (input == drag or (drag.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+			follow(input)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if drag and (input == drag or (drag.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1)) then
+			drag = nil
+			if name == "effects" then Sfx.play("click") end -- 바꾼 크기를 바로 들려준다
+		end
+	end)
+	show()
+end
+volumeSlider(8, "배경음", "music")
+volumeSlider(66, "효과음", "effects")
 
 -- 오른쪽 아래 알림 기록
 local logPanel = make("Frame", {
@@ -847,8 +920,7 @@ local function renderHelp()
 	end
 	if page.settings then
 		setting(20, "siren", "재난·결말 화면 효과", "NoFlash")
-		setting(21, "siren", "효과음", "NoSiren")
-		setting(22, "radio", "배경음 (클래식 메들리)", "NoMusic")
+		text(overlay, "소리 크기는 왼쪽 스피커 버튼에서 바꿀 수 있어요.", { TextColor3 = C.gold, Size = UDim2.new(1, 0, 0, 24), LayoutOrder = 21 })
 		local names = {}
 		for _, m in ipairs(Config.MUSIC) do table.insert(names, m.composer .. " " .. m.name) end
 		text(overlay, "음악: APM Music · 효과음: Pro Sound Effects (Roblox 제공)\n" .. table.concat(names, ", "), { TextSize = 11, TextColor3 = C.quiet, Size = UDim2.new(1, 0, 0, 46), LayoutOrder = 23 })

@@ -1,5 +1,5 @@
 -- 배경음: 클래식 메들리. 곡마다 앞부분을 들려주고 겹치듯 다음 곡으로 넘어간다
--- 사이렌이나 결말 가락이 나오면 작아진다. 게임 방법 창에서 끌 수 있다 (플레이어의 NoMusic 속성).
+-- 사이렌이나 결말 가락이 나오면 작아진다. 크기는 배경음 묶음(Volume)을 따른다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,12 +8,13 @@ local SoundService = game:GetService("SoundService")
 
 local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Volume = require(script.Parent:WaitForChild("Volume"))
 local FADE = Config.MUSIC_FADE
 
 local index = Random.new():NextInteger(1, #Config.MUSIC) -- 첫 곡은 들어올 때마다 다르다
-local current = nil -- { sound, level, time, waited }
+local current = nil -- { sound, volume, level, time, waited }
 local leaving = {}  -- 작아지며 사라지는 곡
-local loud = 0      -- 전체 크기. 끄기와 사이렌에 맞춰 부드럽게 바뀐다
+local loud = 0      -- 전체 크기. 사이렌과 결말에 맞춰 부드럽게 바뀐다
 local failed = 0    -- 잇달아 불러오지 못한 곡 수
 
 local function start()
@@ -23,13 +24,14 @@ local function start()
 	s.Name = "Music"
 	s.SoundId = "rbxassetid://" .. track.id
 	s.Volume = 0
+	s.SoundGroup = Volume.music
 	s.Parent = SoundService
 	s:Play()
-	current = { sound = s, level = 0, time = 0, waited = 0 }
+	current = { sound = s, volume = Config.MUSIC_VOLUME * track.volume, level = 0, time = 0, waited = 0 }
 end
 
 local function step(dt)
-	local target = player:GetAttribute("NoMusic") and 0 or (player:GetAttribute("SirenOn") or player:GetAttribute("EndingOn")) and 0.2 or 1
+	local target = (player:GetAttribute("SirenOn") or player:GetAttribute("EndingOn")) and 0.2 or 1
 	loud = loud + math.clamp(target - loud, -dt * 1.5, dt * 0.5)
 
 	if not current then
@@ -49,7 +51,7 @@ local function step(dt)
 		failed = 0
 		c.time = c.time + dt
 		c.level = math.min(1, c.level + dt / FADE)
-		c.sound.Volume = Config.MUSIC_VOLUME * c.level * loud
+		c.sound.Volume = c.volume * c.level * loud
 		if c.time >= math.min(Config.MUSIC_SECONDS, c.sound.TimeLength - FADE) then
 			table.insert(leaving, c)
 			current = nil
@@ -62,7 +64,7 @@ local function step(dt)
 			old.sound:Destroy()
 			table.remove(leaving, i)
 		else
-			old.sound.Volume = Config.MUSIC_VOLUME * old.level * loud
+			old.sound.Volume = old.volume * old.level * loud
 		end
 	end
 end

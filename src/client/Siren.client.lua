@@ -1,6 +1,6 @@
 -- 재난 경보: 내 행성에 재난이 닥치면 화면이 붉게 숨 쉬듯 깜빡이고 사이렌이 돈다
 -- 빛에 민감한 사람을 위해 1초에 한 번보다 느리게, 번쩍이지 않고 서서히 밝아졌다 어두워진다.
--- "게임 방법" 창에서 붉은 화면과 소리를 따로 끌 수 있다 (플레이어의 NoFlash, NoSiren 속성).
+-- "게임 방법" 창에서 붉은 화면을 끌 수 있다 (플레이어의 NoFlash 속성). 소리 크기는 효과음 묶음(Volume)을 따른다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +11,7 @@ local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local FxRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx")
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local Volume = require(script.Parent:WaitForChild("Volume"))
 
 local RED = Color3.fromRGB(226, 30, 36)
 
@@ -71,10 +72,10 @@ end
 -- 소리: Roblox에 들어 있는 기본 효과음을 높고 낮게 번갈아 낸다 (삐-뽀)
 -- 직접 만든 사이렌 파일을 올렸다면 Config.SIREN_SOUND의 번호를 쓴다
 ---------------------------------------------------------------------
-local tone = make("Sound", { Name = "SirenTone", SoundId = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5 }, SoundService)
+local tone = make("Sound", { Name = "SirenTone", SoundId = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.35, SoundGroup = Volume.effects }, SoundService)
 local custom = nil
 if Config.SIREN_SOUND > 0 then
-	custom = make("Sound", { Name = "Siren", SoundId = "rbxassetid://" .. Config.SIREN_SOUND, Volume = 0.5, Looped = true }, SoundService)
+	custom = make("Sound", { Name = "Siren", SoundId = "rbxassetid://" .. Config.SIREN_SOUND, Volume = 0.35, Looped = true, SoundGroup = Volume.effects }, SoundService)
 end
 
 ---------------------------------------------------------------------
@@ -102,8 +103,7 @@ local function ring(kind)
 	tintGui.Enabled = not player:GetAttribute("NoFlash")
 	-- 작은 화면에서는 띠를 줄인다
 	bandScale.Scale = math.clamp(alertGui.AbsoluteSize.X / 1280, 0.7, 1.2) -- 휴대폰에서도 설명이 읽히는 크기까지만
-	local sound = not player:GetAttribute("NoSiren")
-	if sound and custom then custom:Play() end
+	if custom then custom:Play() end
 
 	player:SetAttribute("SirenOn", true)
 	local time, nextTone, high = 0, 0, true
@@ -119,7 +119,7 @@ local function ring(kind)
 		tint.BackgroundTransparency = 1 - 0.16 * wave
 		for _, f in ipairs(edges) do f.BackgroundTransparency = 1 - 0.75 * wave end
 		for _, b in ipairs(beams) do b.Rotation = (time * 200) % 360 end
-		if sound and not custom and time >= nextTone then
+		if not custom and time >= nextTone then
 			nextTone = nextTone + 0.45
 			tone.PlaybackSpeed = high and 1 or 0.72
 			high = not high

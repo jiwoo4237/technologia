@@ -1,6 +1,6 @@
 -- 결말 연출: 이기면 색종이와 밝은 가락, 지면 화면이 잿빛으로 가라앉고 낮은 가락
 -- 번쩍임 없이 한 번만 천천히 밝아지거나 어두워진다.
--- "게임 방법" 창에서 화면 효과(NoFlash)와 소리(NoSiren)를 끄면 여기서도 꺼진다.
+-- "게임 방법" 창에서 화면 효과(NoFlash)를 끄면 여기서도 꺼진다. 소리 크기는 효과음 묶음(Volume)을 따른다.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 local player = Players.LocalPlayer
+local Volume = require(script.Parent:WaitForChild("Volume"))
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local StateRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("State")
 
@@ -49,7 +50,7 @@ local LOSE = {
 
 local voices = {}
 for i = 1, 8 do
-	voices[i] = make("Sound", { Name = "EndingTone" .. i, SoundId = "rbxasset://sounds/electronicpingshort.wav" }, SoundService)
+	voices[i] = make("Sound", { Name = "EndingTone" .. i, SoundId = "rbxasset://sounds/electronicpingshort.wav", SoundGroup = Volume.effects }, SoundService)
 end
 
 ---------------------------------------------------------------------
@@ -106,7 +107,6 @@ local function play(ending)
 	if golden then
 		for _, n in ipairs(GOLDEN) do table.insert(notes, n) end
 	end
-	local sound = not player:GetAttribute("NoSiren")
 	local pieces = {}
 	if not player:GetAttribute("NoFlash") then
 		local colors = golden and GOLD or win and CONFETTI or ending == "destroyed" and EMBER or ASH
@@ -127,11 +127,11 @@ local function play(ending)
 			finish()
 			return
 		end
-		while sound and notes[nextNote] and time >= notes[nextNote][1] do
+		while notes[nextNote] and time >= notes[nextNote][1] do
 			local n = notes[nextNote]
 			local voice = voices[(nextNote - 1) % #voices + 1]
 			voice.PlaybackSpeed = 2 ^ (n[2] / 12)
-			voice.Volume = n[3]
+			voice.Volume = n[3] * 0.6
 			voice:Play()
 			nextNote = nextNote + 1
 		end

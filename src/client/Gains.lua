@@ -3,10 +3,9 @@
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
-local Players = game:GetService("Players")
 
 local Icons = require(script.Parent:WaitForChild("Icons"))
-local player = Players.LocalPlayer
+local Volume = require(script.Parent:WaitForChild("Volume"))
 
 local Gains = {}
 
@@ -24,6 +23,7 @@ for name, semitone in pairs(PITCH) do
 	s.Name = "Gain_" .. name
 	s.SoundId = "rbxasset://sounds/electronicpingshort.wav"
 	s.Volume = 0.18
+	s.SoundGroup = Volume.effects
 	s.PlaybackSpeed = 1.2 * 2 ^ (semitone / 12)
 	s.Parent = SoundService
 	voices[name] = s
@@ -93,7 +93,7 @@ function Gains.gain(layer, chip, name, amount, x, y, wait, onArrive)
 		onArrive()
 		bump(chip)
 		floatText(layer, x, y, amount)
-		if not player:GetAttribute("NoSiren") then voices[name]:Play() end
+		voices[name]:Play()
 	end)
 end
 
