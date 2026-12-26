@@ -1008,7 +1008,8 @@ end
 
 local function renderGuide(playing)
 	-- 처음 하는 사람(끝낸 판이 없음)에게만 첫날에 보여 준다
-	if playing and not guideStep and not guideSeen and state.profile then
+	-- 게임 시작 직후에는 day가 0인 상태가 먼저 온다. Day 1이 될 때까지 기다린다
+	if playing and state.day >= 1 and not guideStep and not guideSeen and state.profile then
 		if state.profile.games == 0 and state.day == 1 then guideStep = 1 else guideSeen = true end
 	end
 	while playing and guideStep and GUIDE[guideStep].done() do
@@ -1043,6 +1044,7 @@ render = function()
 
 	local playing = state ~= nil and state.name ~= nil and state.alive and ReplicatedStorage:GetAttribute("Phase") == "running"
 	leftPanel.Visible = playing
+	player:SetAttribute("CivEnded", state ~= nil and state.alive == false) -- 경보 띠가 결말 창을 가리지 않게 (Siren)
 	-- 팝업이 떠 있으면 버튼이 겹치지 않게 숨긴다
 	readyButton.Visible = playing and not overlay.Visible
 	helpButton.Visible = readyButton.Visible

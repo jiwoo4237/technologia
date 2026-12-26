@@ -26,7 +26,8 @@ end
 Config.FLY_SPEED = 60
 Config.FLY_HEIGHT = 130          -- 땅에서 이 높이까지 난다
 Config.FLY_RANGE = 170           -- 행성 가운데에서 이 거리까지 난다 (행성 반지름 120)
-Config.CLICK_DISTANCE = 160      -- 날면서도 자원과 탐험지를 누를 수 있는 거리
+Config.FLY_START_HEIGHT = 15     -- 날기를 켜면 이 높이까지 저절로 떠오른다
+Config.CLICK_DISTANCE = 320      -- 날면서도 자원과 탐험지를 누를 수 있는 거리
 
 Config.SIREN_SECONDS = 4.5
 Config.SIREN_PULSES_PER_SECOND = 0.7 -- 빛에 민감한 사람을 위해 1보다 크게 올리지 않는다

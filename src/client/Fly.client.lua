@@ -54,13 +54,26 @@ local function start()
 	align.CFrame = root.CFrame.Rotation
 	align.Parent = root
 	humanoid.PlatformStand = true
-	rig = { root = root, humanoid = humanoid, attachment = attachment, velocity = velocity, align = align }
+	rig = { root = root, humanoid = humanoid, attachment = attachment, velocity = velocity, align = align, rising = true }
 end
 
 local function refresh()
 	if player:GetAttribute("Flying") and player:GetAttribute("Home") then
 		start()
 	else
+		local home = player:GetAttribute("Home")
+		local character = player.Character
+		if rig and home and character then
+			rig.root.AssemblyLinearVelocity = Vector3.new() -- 날던 속도로 미끄러져 나가지 않게
+			-- 행성 바깥에서 끄면 떨어져 죽으니 가장자리 안쪽으로 옮긴다 (행성 반지름 120)
+			local pos = rig.root.Position
+			local flat = Vector3.new(pos.X - home.X, 0, pos.Z - home.Z)
+			if flat.Magnitude > 112 then
+				local safe = home + flat.Unit * 105 + Vector3.new(0, 5, 0)
+				stop()
+				character:PivotTo(CFrame.new(safe))
+			end
+		end
 		stop()
 	end
 end
@@ -101,7 +114,16 @@ RunService.Heartbeat:Connect(function()
 		if key(Enum.KeyCode.C) then dir = dir - Vector3.new(0, 1, 0) end
 	end
 	if dir.Magnitude > 1 then dir = dir.Unit end
-	rig.velocity.VectorVelocity = keepNear(home, rig.root.Position, dir * Config.FLY_SPEED)
+	local v = dir * Config.FLY_SPEED
+	if rig.rising then
+		-- 켠 직후에는 땅에서 떠오른다. 직접 위아래로 움직이면 그만둔다
+		if rig.root.Position.Y - home.Y >= Config.FLY_START_HEIGHT or math.abs(dir.Y) > 0.3 then
+			rig.rising = false
+		else
+			v = Vector3.new(v.X, 16, v.Z)
+		end
+	end
+	rig.velocity.VectorVelocity = keepNear(home, rig.root.Position, v)
 
 	-- 움직이는 쪽을 보고, 빠르게 갈수록 몸을 앞으로 기울인다
 	local flat = Vector3.new(dir.X, 0, dir.Z)

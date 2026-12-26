@@ -94,7 +94,7 @@ local function ring(kind)
 	finish()
 	local info = Config.DISASTERS[kind]
 	title.Text = TEXT[kind] or (info.name .. " 발생!")
-	alertGui.Enabled = true
+	alertGui.Enabled = not player:GetAttribute("CivEnded")
 	tintGui.Enabled = not player:GetAttribute("NoFlash")
 	-- 작은 화면에서는 띠를 줄인다
 	bandScale.Scale = math.clamp(alertGui.AbsoluteSize.X / 1280, 0.5, 1.2)
@@ -108,6 +108,7 @@ local function ring(kind)
 			finish()
 			return
 		end
+		alertGui.Enabled = not player:GetAttribute("CivEnded")
 		-- 0에서 시작해 1까지 올랐다 내려오는 부드러운 물결
 		local wave = (1 - math.cos(time * Config.SIREN_PULSES_PER_SECOND * math.pi * 2)) / 2
 		tint.BackgroundTransparency = 1 - 0.16 * wave
