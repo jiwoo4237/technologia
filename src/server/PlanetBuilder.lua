@@ -3,7 +3,8 @@
 
 local Workspace = game:GetService("Workspace")
 
-local Shapes = require(script.Parent:WaitForChild("Shapes"))
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shapes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Shapes"))
 
 local PlanetBuilder = {}
 

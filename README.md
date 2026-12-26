@@ -36,15 +36,17 @@ src/
   shared/      → ReplicatedStorage.Shared
     Config.lua       게임 데이터 (숫자, 기술, 카드, 재난). 밸런스는 여기서만 고친다
     GameLogic.lua    규칙 (행동, 밤 정산, 결말). Roblox API 없음
+    Shapes.lua       건물과 오브젝트 모양 데이터 (행성과 화면 그림이 함께 쓴다)
   server/      → ServerScriptService.Server
     GameServer.server.lua   게임 진행, 통신
     PlanetBuilder.lua       행성·건물·탐험지·하늘탑 만들기
-    Shapes.lua              건물과 오브젝트 모양 데이터
     LobbyBuilder.lua        우주 대기실, 낮밤
     SaveStore.lua           결말 도감 저장, 배지
   client/      → StarterPlayer.StarterPlayerScripts.Client
     HUD.client.lua          화면
     World.client.lua        주민과 재난 연출
+    Icons.lua               아이콘 (UI 도형으로 직접 그림)
+    Art.lua                 일러스트 (3D 모형을 화면에 그림: 사건, 카드, 결말)
 tests/
   test_logic.lua   규칙 테스트 + 봇 200판 밸런스 시뮬레이션
 ```
@@ -92,7 +94,9 @@ bash setup/setup-mac.sh
 | src/server/GameServer.server.lua | ServerScriptService › Server(Folder) | Script | GameServer |
 | src/server/PlanetBuilder.lua | ServerScriptService › Server(Folder) | ModuleScript | PlanetBuilder |
 | src/server/LobbyBuilder.lua | ServerScriptService › Server(Folder) | ModuleScript | LobbyBuilder |
-| src/server/Shapes.lua | ServerScriptService › Server(Folder) | ModuleScript | Shapes |
+| src/shared/Shapes.lua | ReplicatedStorage › Shared(Folder) | ModuleScript | Shapes |
+| src/client/Icons.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | ModuleScript | Icons |
+| src/client/Art.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | ModuleScript | Art |
 | src/server/SaveStore.lua | ServerScriptService › Server(Folder) | ModuleScript | SaveStore |
 | src/client/World.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | World |
 | src/client/HUD.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | HUD |
