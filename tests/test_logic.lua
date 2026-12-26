@@ -174,6 +174,17 @@ do -- 데이터가 서로 맞는지
 		for _, req in ipairs(Config.TECHS[id].requires) do check(known[req], "선행 기술이 앞에 온다: " .. id) end
 		known[id] = true
 	end
+	-- 연구 장소: 서로 겹치지 않고, 이어지는 기술끼리는 멀리 떨어져 있어야 움직이게 된다
+	for i, a in ipairs(Config.TECH_ORDER) do
+		local ax, az = GameLogic.techSpot(a)
+		for j = i + 1, #Config.TECH_ORDER do
+			local bx, bz = GameLogic.techSpot(Config.TECH_ORDER[j])
+			local gap = math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
+			check(gap > 12, "연구 장소가 겹치지 않는다: " .. a .. " " .. Config.TECH_ORDER[j])
+			if j == i + 1 then check(gap > Config.RESEARCH_RANGE * 2, "다음 연구는 다른 곳에서: " .. a) end
+		end
+	end
+	check(GameLogic.techSpot("nothing") == nil, "없는 기술은 자리도 없다")
 	check(Config.SIREN_PULSES_PER_SECOND <= 1, "붉은 화면은 1초에 한 번 이하로 깜빡인다")
 	for _, id in ipairs(Config.ENDING_ORDER) do check(Config.ENDINGS[id] and Config.BADGES[id], "결말 데이터: " .. id) end
 	for _, d in ipairs(Config.RANDOM_DISASTERS) do check(Config.TECHS[Config.DISASTERS[d.kind].counter], "대비 기술: " .. d.kind) end

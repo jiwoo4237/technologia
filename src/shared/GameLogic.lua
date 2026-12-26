@@ -567,6 +567,18 @@ function GameLogic.assign(p, r, delta)
 	return true, {}
 end
 
+-- 기술을 연구하고 건물이 서는 자리. 행성 표면 가운데에서 잰 x, z
+function GameLogic.techSpot(techId)
+	local n = #Config.TECH_ORDER
+	for i, id in ipairs(Config.TECH_ORDER) do
+		if id == techId then
+			local angle = (i * Config.TECH_STRIDE % n) / n * math.pi * 2
+			return math.cos(angle) * Config.TECH_RING, math.sin(angle) * Config.TECH_RING
+		end
+	end
+	return nil
+end
+
 function GameLogic.research(p, techId)
 	if not p.alive then return false, "탈락한 문명입니다" end
 	local tech = Config.TECHS[techId]

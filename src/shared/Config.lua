@@ -156,6 +156,11 @@ Config.TECHS = {
 	shield      = { name = "행성 방어막", era = 5, requires = { "satellite", "fusion" }, cost = { stone = 160, metal = 180, energy = 200 }, desc = "모든 재난 피해 절반 (소행성 제외)" },
 	station     = { name = "우주 정거장", era = 5, requires = { "satellite", "robotics" }, cost = { wood = 150, stone = 150, metal = 220, energy = 220 }, desc = "인구 상한 +20" },
 }
+-- 연구 장소: 기술마다 마을 고리의 정해진 자리에서만 연구한다
+Config.TECH_RING = 48                -- 행성 가운데에서 자리까지의 거리
+Config.TECH_STRIDE = 7               -- 이웃한 기술을 몇 자리씩 떨어뜨리는지 (24와 서로소라야 겹치지 않는다)
+Config.RESEARCH_RANGE = 26           -- 자리에서 이 거리 안에 있어야 연구할 수 있다
+
 Config.SATELLITE_WARN = 2
 Config.SHIELD_FACTOR = 0.5
 Config.STATION_POP_CAP = 20

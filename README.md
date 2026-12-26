@@ -17,6 +17,8 @@ rojo serve
 - 자원 5종 채집 (버튼 또는 행성 위 덤불·나무·바위·광석·수정 클릭)
 - 원시인 직업 배치 → 밤마다 자동 생산 (자동화)
 - 테크트리 24개(5시대), 연구하면 기술마다 다른 모양의 건물이 행성에 생김. 높은 단계에도 나무·돌이 든다
+- 연구는 직접 가서: 연구 탭에서 고르면 그 자리에 빛기둥이 서고, 가까이 가서 E로 연구한다 (서버가 거리를 확인)
+- 자원과 인구가 늘면 아이콘이 위쪽 칸으로 날아가고 숫자가 올라가는 연출
 - 증강 카드 15장 (3일마다 3장 중 1장, 리롤 1회). 그동안 고른 카드는 위쪽 바 아래에 늘 보이고, 누르면 설명이 열린다
 - 재난 5종 (가뭄, 역병, 지진, 외계인 침공, 소행성) + 예고, 대비 기술 안내, 화면 연출
 - 선택 사건 10종 (4일마다 하나, 대가와 확률이 있는 답 고르기)
@@ -51,6 +53,8 @@ src/
     Fly.client.lua          날아다니기
     Siren.client.lua        재난 경보 화면과 소리
     Ending.client.lua       승리·패배 화면 연출과 소리
+    Research.client.lua     연구 장소 표시와 길 안내
+    Gains.lua               자원이 늘어날 때의 연출
     Icons.lua               아이콘 (UI 도형으로 직접 그림)
     Art.lua                 일러스트 (3D 모형을 화면에 그림: 사건, 카드, 결말)
 tests/
@@ -108,6 +112,8 @@ bash setup/setup-mac.sh
 | src/client/Fly.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Fly |
 | src/client/Siren.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Siren |
 | src/client/Ending.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Ending |
+| src/client/Research.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Research |
+| src/client/Gains.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | ModuleScript | Gains |
 | src/client/HUD.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | HUD |
 
 이름이 정확히 같아야 `require`가 찾는다.

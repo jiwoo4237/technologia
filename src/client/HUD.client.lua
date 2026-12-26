@@ -13,6 +13,7 @@ local StateRemote = Remotes:WaitForChild("State")
 local LogRemote = Remotes:WaitForChild("Log")
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Art = require(script.Parent:WaitForChild("Art"))
+local Gains = require(script.Parent:WaitForChild("Gains"))
 
 -- 기본 채팅창은 왼쪽 위라 행동 패널을 가린다. 왼쪽 아래로 옮긴다.
 local TextChatService = game:GetService("TextChatService")
@@ -179,9 +180,10 @@ stroke(topBar)
 
 -- 아이콘 + 큰 글자 + 작은 글자 (+ 아래 막대)
 local function statChip(x, iconName, barColor)
-	local chip = make("Frame", { BackgroundColor3 = C.card, Position = UDim2.new(0, x, 0, 8), Size = UDim2.new(0, 130, 0, 46) }, topBar)
+	local chip = make("Frame", { BackgroundColor3 = C.card, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, x + 65, 0, 31), Size = UDim2.new(0, 130, 0, 46) }, topBar)
 	corner(chip, 8)
-	local refs = { iconBox = make("Frame", { BackgroundTransparency = 1, Position = UDim2.new(0, 8, 0, 7), Size = UDim2.new(0, 28, 0, 28) }, chip) }
+	make("UIScale", {}, chip)
+	local refs = { chip = chip, iconBox = make("Frame", { BackgroundTransparency = 1, Position = UDim2.new(0, 8, 0, 7), Size = UDim2.new(0, 28, 0, 28) }, chip) }
 	refs.iconName = iconName
 	Icons.draw(refs.iconBox, iconName, 28)
 	refs.main = text(chip, "", { Position = UDim2.new(0, 44, 0, 4), Size = UDim2.new(1, -48, 0, 20), TextSize = 16, Font = Enum.Font.GothamBold, TextWrapped = false })
@@ -208,8 +210,12 @@ local popChip = statChip(284, "people", C.good)
 local unrestChip = statChip(422, "calm", C.warn)
 
 local resourceLabels = {}
+local resourceChips = {}
+local shownRes = {} -- 연출이 끝날 때까지 화면에 보여 줄 숫자
 for i, r in ipairs(Config.RESOURCES) do
-	local chip = make("Frame", { BackgroundColor3 = C.card, Position = UDim2.new(0, 8 + (i - 1) * 110, 0, 60), Size = UDim2.new(0, 104, 0, 30) }, topBar)
+	local chip = make("Frame", { BackgroundColor3 = C.card, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 60 + (i - 1) * 110, 0, 75), Size = UDim2.new(0, 104, 0, 30) }, topBar)
+	make("UIScale", {}, chip)
+	resourceChips[r] = chip
 	corner(chip, 8)
 	Icons.draw(chip, r, 20, { Position = UDim2.new(0, 8, 0, 5) })
 	text(chip, Config.RESOURCE_NAMES[r], { Position = UDim2.new(0, 34, 0, 0), Size = UDim2.new(0, 40, 1, 0), TextSize = 11, TextColor3 = C.quiet, TextWrapped = false })
@@ -437,7 +443,7 @@ local function renderJobs()
 end
 
 local function renderResearch()
-	text(content, "연구 1회에 AP " .. state.researchAP .. " · 연구하면 행성에 건물이 생깁니다.", { TextColor3 = C.quiet, TextSize = 13, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 0 })
+	text(content, "연구 1회에 AP " .. state.researchAP .. " · 고르고 빛기둥이 선 자리로 가세요.", { TextColor3 = C.quiet, TextSize = 13, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 0 })
 	-- 지금 할 수 있는 연구를 맨 위에, 끝낸 연구는 맨 아래에
 	local list = {}
 	for _, group in ipairs({ "available", "locked", "done" }) do
@@ -475,9 +481,10 @@ local function renderResearch()
 		else
 			local enabled = canAfford(t.cost) and state.ap >= state.researchAP
 			costRow(card, t.cost, 90, 55)
-			button(card, "연구 · " .. state.researchAP .. " AP", enabled, function()
-				send("research", t.id)
-			end, { Position = UDim2.new(0, 90, 0, 76), Size = UDim2.new(1, -98, 0, 26), TextSize = 13 })
+			local chosen = player:GetAttribute("ResearchTarget") == t.id
+			button(card, chosen and "가는 중 · 그 자리에서 E" or "연구하러 가기 · " .. state.researchAP .. " AP", enabled, function()
+				player:SetAttribute("ResearchTarget", not chosen and t.id or nil)
+			end, { TextColor3 = chosen and C.panel or C.text, BackgroundColor3 = chosen and C.gold or enabled and C.button or C.buttonOff, Position = UDim2.new(0, 90, 0, 76), Size = UDim2.new(1, -98, 0, 26), TextSize = 13 })
 		end
 	end
 end
@@ -771,7 +778,7 @@ local HELP = {
 	{ title = "하루에 할 일", lines = {
 		{ "gather", "채집: AP를 써서 자원을 모읍니다. 행성의 자원을 눌러도 돼요." },
 		{ "jobs", "직업: 쉬는 원시인을 배치하면 밤마다 자원이 쌓입니다." },
-		{ "research", "연구: 새 기술을 배우면 건물이 생기고 강해집니다." },
+		{ "research", "연구: 연구 탭에서 고르고, 빛기둥이 선 자리로 가서 E(휴대폰은 화면의 버튼)를 누르세요." },
 		{ "explore", "탐험: 새로 나타난 곳을 살피고 하늘탑을 올립니다." },
 		{ "moon", "다 했으면 하루 마치기를 누르세요." },
 	} },
@@ -811,7 +818,7 @@ local function renderHelp()
 	end
 	if page.settings then
 		setting(20, "siren", "재난·결말 화면 효과", "NoFlash")
-		setting(21, "radio", "사이렌·결말 소리", "NoSiren")
+		setting(21, "radio", "효과음 (사이렌, 결말, 자원)", "NoSiren")
 	end
 	local nav = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 42), LayoutOrder = 30 }, overlay)
 	button(nav, "이전", helpPage > 1, function()
@@ -1044,7 +1051,7 @@ local function renderTop()
 	unrestChip.bar.Size = UDim2.new(math.clamp(state.unrest / Config.MAX_UNREST, 0, 1), 0, 1, 0)
 
 	for _, r in ipairs(Config.RESOURCES) do
-		resourceLabels[r].Text = tostring(state.res[r])
+		resourceLabels[r].Text = tostring(shownRes[r] or state.res[r])
 		resourceLabels[r].TextColor3 = (r == "food" and state.droughtDaysLeft > 0) and C.warn or C.text
 	end
 	local drought = state.droughtDaysLeft > 0 and ("가뭄 " .. state.droughtDaysLeft .. "일 남음 · ") or ""
@@ -1086,7 +1093,7 @@ local GUIDE = {
 		done = function() return state.ap < state.maxAP end },
 	{ icon = "jobs", tab = "jobs", text = "직업 탭에서 + 를 눌러 쉬는 원시인을 식량 일꾼으로 보내세요.",
 		done = function() return state.idle < state.pop end },
-	{ icon = "research", tab = "research", text = "연구 탭에서 '불'을 연구하세요. AP가 모자라면 하루를 마치고 이어서 하면 됩니다.",
+	{ icon = "research", tab = "research", text = "연구 탭에서 '불'을 고르고 빛기둥으로 가서 E를 누르세요. AP가 모자라면 하루를 마치고 이어서 하세요.",
 		done = function()
 			for _, t in ipairs(state.techs) do
 				if t.status == "done" then return true end
@@ -1177,10 +1184,59 @@ end
 ---------------------------------------------------------------------
 -- 서버 신호
 ---------------------------------------------------------------------
+-- 자원과 인구가 바뀌면 연출을 보여 준다
+local fxLayer = make("Frame", { Name = "Gains", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 8 }, gui)
+local rollId = {} -- 같은 자원이 또 바뀌면 앞의 숫자 굴리기를 멈춘다
+
+local function showChanges(old, new)
+	local wait = 0
+	for i, r in ipairs(Config.RESOURCES) do
+		local change = new.res[r] - old.res[r]
+		local x, y = -220 + (i - 1) * 110, 83 -- 자원 칸 가운데 (topBar 위치 + 칸 위치)
+		local id = (rollId[r] or 0) + 1
+		if change > 0 then
+			rollId[r] = id
+			local from = shownRes[r] or old.res[r]
+			shownRes[r] = from
+			Gains.gain(fxLayer, resourceChips[r], r, change, x, y, wait, function()
+				if rollId[r] ~= id then return end
+				Gains.roll(from, new.res[r], function(n)
+					if rollId[r] ~= id then return end
+					shownRes[r] = n ~= new.res[r] and n or nil
+					renderTop()
+				end)
+			end)
+			wait = wait + 0.12
+		elseif change < 0 then
+			rollId[r] = id
+			shownRes[r] = nil
+			Gains.lose(fxLayer, -change, x, y)
+		end
+	end
+	local people = new.pop - old.pop
+	if people > 0 then
+		Gains.gain(fxLayer, popChip.chip, "people", people, 69, 39, wait, function() end)
+	elseif people < 0 then
+		Gains.lose(fxLayer, -people, 69, 39)
+	end
+end
+
 StateRemote.OnClientEvent:Connect(function(snap)
+	local old = state
 	state = snap
+	fxLayer.Visible = snap.name ~= nil and snap.alive == true -- 결말 창 위에 숫자가 남지 않게
+	local same = old and old.name and snap.name and old.alive and snap.alive and old.day > 0 and snap.day >= old.day
+	if same then
+		showChanges(old, snap)
+	else
+		for _, r in ipairs(Config.RESOURCES) do
+			shownRes[r] = nil
+			rollId[r] = (rollId[r] or 0) + 1
+		end
+	end
 	render()
 end)
+player:GetAttributeChangedSignal("ResearchTarget"):Connect(function() render() end)
 
 LogRemote.OnClientEvent:Connect(function(line)
 	table.insert(logLines, line)

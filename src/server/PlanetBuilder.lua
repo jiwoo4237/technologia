@@ -7,6 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Shapes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Shapes"))
 
+local GameLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameLogic"))
+GameLogic.init(Config)
+
 local PlanetBuilder = {}
 
 local SPACING = 600
@@ -15,7 +18,7 @@ local RADIUS = 120
 local THICKNESS = 20
 
 local folder = nil
-local planets = {} -- [slot] = { model, center, surfaceY, buildings = 개수, groundColor, sites, wonder }
+local planets = {} -- [slot] = { model, center, surfaceY, groundColor, sites, wonder }
 
 local MATERIALS = {
 	arkea = Enum.Material.Grass,
@@ -168,7 +171,7 @@ function PlanetBuilder.build(slot, planet, ownerName, resourceNames, onClick)
 
 	model.PrimaryPart = ground
 	model.Parent = getFolder()
-	planets[slot] = { model = model, center = center, surfaceY = surfaceY, buildings = 0, groundColor = ground.Color, sites = {}, wonder = 0 }
+	planets[slot] = { model = model, center = center, surfaceY = surfaceY, groundColor = ground.Color, sites = {}, wonder = 0 }
 end
 
 ---------------------------------------------------------------------
@@ -251,12 +254,12 @@ function PlanetBuilder.surface(slot)
 	return Vector3.new(c.X, c.Y + THICKNESS / 2, c.Z)
 end
 
--- 연구가 끝나면 마을 안쪽 고리에 그 기술의 건물이 생긴다
+-- 연구가 끝나면 연구한 자리에 그 기술의 건물이 생긴다
 function PlanetBuilder.addBuilding(slot, techId, techName)
 	local info = planets[slot]
 	if not info then return end
-	info.buildings = info.buildings + 1
-	local base = facingCenter(info.center, info.surfaceY, (info.buildings / #Config.TECH_ORDER) * math.pi * 2, 48)
+	local x, z = GameLogic.techSpot(techId)
+	local base = facingCenter(info.center, info.surfaceY, math.atan2(z, x), Config.TECH_RING)
 	local m = Instance.new("Model")
 	m.Name = "Building_" .. techId
 	local parts = Shapes.make(Shapes.TECHS[techId], base, m)

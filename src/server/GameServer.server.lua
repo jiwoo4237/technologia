@@ -204,6 +204,16 @@ local function onPlanetClick(player, slot, resource)
 	handleGather(player, resource)
 end
 
+-- 연구할 자리 가까이에 캐릭터가 있는지
+local function nearSpot(player, techId)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then return false end
+	local x, z = GameLogic.techSpot(techId)
+	local spot = PlanetBuilder.surface(slots[player]) + Vector3.new(x, 0, z)
+	return (root.Position - spot).Magnitude <= Config.RESEARCH_RANGE + 6 -- 날면서 생기는 통신 지연만큼 봐준다
+end
+
 local function handleExplore(player, siteId)
 	local st = states[player]
 	local ok, result = GameLogic.explore(st, siteId, rng)
@@ -259,7 +269,12 @@ ActionRemote.OnServerEvent:Connect(function(player, action, arg1, arg2)
 	elseif action == "assign" and type(arg1) == "string" and type(arg2) == "number" then
 		ok, result = GameLogic.assign(st, arg1, arg2)
 	elseif action == "research" and type(arg1) == "string" then
-		ok, result = GameLogic.research(st, arg1)
+		if not Config.TECHS[arg1] then return end
+		if nearSpot(player, arg1) then
+			ok, result = GameLogic.research(st, arg1)
+		else
+			ok, result = false, "연구할 자리로 가까이 가야 합니다"
+		end
 		if ok then
 			local tech = Config.TECHS[arg1]
 			PlanetBuilder.addBuilding(slots[player], arg1, tech.name)
