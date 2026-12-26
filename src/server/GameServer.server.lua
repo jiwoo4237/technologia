@@ -329,7 +329,8 @@ local function runDays()
 		for t = Config.DAY_SECONDS, 1, -1 do
 			setAttr("TimeLeft", t)
 			task.wait(1)
-			if allReady() then break end
+			-- 모두 준비했거나, 공격·퇴장으로 승부가 났으면 남은 시간을 기다리지 않는다
+			if allReady() or not anyAlive() then break end
 		end
 		setAttr("TimeLeft", 0)
 
@@ -400,6 +401,7 @@ Players.PlayerRemoving:Connect(function(player)
 	states[player] = nil
 	slots[player] = nil
 	ready[player] = nil
+	pushAll() -- 남은 사람에게 바로 알린다 (멀티 승리 화면, 행성 목록)
 end)
 
 ---------------------------------------------------------------------
