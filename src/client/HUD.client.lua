@@ -20,6 +20,9 @@ if chatWindow then
 	chatWindow.VerticalAlignment = Enum.VerticalAlignment.Bottom
 end
 
+-- 기본 참가자 목록은 오른쪽 위라 재난 경고를 가린다. 다른 사람은 행성 탭에서 볼 수 있다.
+game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+
 local state = nil
 local currentTab = "gather"
 local logLines = {}
@@ -398,7 +401,7 @@ local function renderPlanets()
 				end, { Position = UDim2.new(0, 10, 0, 46), Size = UDim2.new(1, -20, 0, 28), BackgroundColor3 = enabled and C.danger or C.buttonOff, TextSize = 13 })
 
 				-- 보급 로켓: 왼쪽을 누르면 보낼 자원이 바뀐다
-				button(card, Config.RESOURCE_NAMES[giftResource] .. " ▸", state.canRadio, function()
+				button(card, Config.RESOURCE_NAMES[giftResource] .. " · 변경", state.canRadio, function()
 					local index = table.find(Config.RESOURCES, giftResource) or 1
 					giftResource = Config.RESOURCES[index % #Config.RESOURCES + 1]
 					render()
