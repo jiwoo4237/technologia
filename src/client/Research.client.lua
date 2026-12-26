@@ -106,11 +106,15 @@ local function addSpot(id)
 		Color = BLUE,
 		Transparency = 0.5,
 	})
+	-- 원판은 90도 누워 있어서 원판의 x축이 하늘 쪽이다
+	local above = Instance.new("Attachment")
+	above.Name = "LabelPoint"
+	above.Position = Vector3.new(7, 0, 0)
+	above.Parent = disc
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.new(0, 150, 0, 40)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 7, 0)
 	gui.MaxDistance = 260
-	gui.Adornee = disc
+	gui.Adornee = above
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.fromScale(1, 1)
 	title.BackgroundTransparency = 1
