@@ -20,6 +20,7 @@ local chatWindow = TextChatService:FindFirstChildOfClass("ChatWindowConfiguratio
 if chatWindow then
 	chatWindow.HorizontalAlignment = Enum.HorizontalAlignment.Left
 	chatWindow.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	chatWindow.WidthScale = 0.65 -- 가운데 팝업의 선택지를 가리지 않는 너비
 end
 
 -- 기본 참가자 목록은 오른쪽 위라 재난 경고를 가린다. 다른 사람은 행성 탭에서 볼 수 있다.
@@ -257,7 +258,7 @@ end
 local logPanel = make("Frame", {
 	AnchorPoint = Vector2.new(1, 1),
 	Position = UDim2.new(1, -10, 1, -10),
-	Size = UDim2.new(0, 360, 0, 230),
+	Size = UDim2.new(0, 345, 0, 230), -- 가운데 팝업(너비 560)과 겹치지 않는 너비
 	BackgroundColor3 = C.panel,
 	BackgroundTransparency = 0.25,
 	Visible = false, -- 첫 알림이 오면 보인다
