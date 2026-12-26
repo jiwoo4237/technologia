@@ -74,7 +74,9 @@ Config.START_POPULATION = 5
 Config.BASE_POP_CAP = 10
 Config.FOOD_PER_PERSON = 1       -- 1명이 밤마다 먹는 식량
 Config.STARVE_UNREST = 10        -- 굶주린 밤마다 오르는 불만
-Config.FED_UNREST = -3           -- 배부른 밤마다 바뀌는 불만
+Config.FED_UNREST = -2           -- 배부른 밤마다 바뀌는 불만
+Config.CROWD_FROM = 10           -- 인구가 이보다 많으면 밤마다 불만이 오른다
+Config.CROWD_PER = 4             -- 넘친 사람 몇 명마다 불만 +1인지
 Config.MAX_UNREST = 100          -- 불만이 이 값에 닿으면 내부분열로 멸종
 
 Config.START_RESOURCES = { food = 20, wood = 10, stone = 5, metal = 0, energy = 0 }
@@ -110,17 +112,19 @@ Config.PLANETS = {
 }
 
 ---------------------------------------------------------------------
--- 테크트리 (15개)
--- era: 1 원시, 2 고대, 3 산업, 4 현대·우주
+-- 테크트리 (24개)
+-- era: 1 원시, 2 고대, 3 산업, 4 현대·우주, 5 미래
+-- 높은 단계에도 나무와 돌이 든다. 금속·에너지만 모아서는 앞으로 갈 수 없게
 ---------------------------------------------------------------------
 Config.TECH_ORDER = {
 	"language", "fire", "stone_tools", "farming",
 	"writing", "bronze", "masonry", "irrigation",
-	"medicine", "steel", "steam", "electricity",
-	"rocket", "radar", "radio",
+	"medicine", "steel", "steam", "machinery", "fertilizer", "electricity",
+	"radio", "radar", "rocket", "computer", "satellite",
+	"genetics", "fusion", "robotics", "shield", "station",
 }
 
-Config.ERA_NAMES = { "원시", "고대", "산업", "현대·우주" }
+Config.ERA_NAMES = { "원시", "고대", "산업", "현대·우주", "미래" }
 
 Config.TECHS = {
 	language    = { name = "언어",       era = 1, requires = {},              cost = { food = 12 },              desc = "매일 불만 -2" },
@@ -128,20 +132,33 @@ Config.TECHS = {
 	stone_tools = { name = "석기 도구",  era = 1, requires = {},              cost = { wood = 5, stone = 5 },    desc = "채집량 +1" },
 	farming     = { name = "농업",       era = 1, requires = {},              cost = { food = 10, wood = 8 },    desc = "식량 일꾼 생산 +1" },
 
-	writing     = { name = "문자",       era = 2, requires = { "language" },  cost = { food = 15, stone = 10 },  desc = "연구 자원 비용 -20%" },
-	bronze      = { name = "청동기",     era = 2, requires = { "fire" },      cost = { wood = 15, stone = 15 },  desc = "금속 채집·일꾼 해금" },
-	masonry     = { name = "석조 건축",  era = 2, requires = { "stone_tools" }, cost = { stone = 25 },           desc = "인구 상한 +15 (지진 대비)" },
-	irrigation  = { name = "관개",       era = 2, requires = { "farming" },   cost = { wood = 20, stone = 15 },  desc = "가뭄 피해 크게 감소" },
+	writing     = { name = "문자",       era = 2, requires = { "language" },  cost = { food = 20, stone = 15 },  desc = "연구 자원 비용 -20%" },
+	bronze      = { name = "청동기",     era = 2, requires = { "fire" },      cost = { wood = 20, stone = 20 },  desc = "금속 채집·일꾼 해금" },
+	masonry     = { name = "석조 건축",  era = 2, requires = { "stone_tools" }, cost = { wood = 10, stone = 30 }, desc = "인구 상한 +15 (지진 대비)" },
+	irrigation  = { name = "관개",       era = 2, requires = { "farming" },   cost = { wood = 25, stone = 20 },  desc = "가뭄 피해 크게 감소" },
 
-	medicine    = { name = "의학",       era = 3, requires = { "writing" },   cost = { food = 30, wood = 15 },   desc = "역병 피해 크게 감소, 매일 불만 -3" },
-	steel       = { name = "철강",       era = 3, requires = { "bronze" },    cost = { metal = 25, stone = 25 }, desc = "금속 일꾼 생산 +1, 인구 상한 +15" },
-	steam       = { name = "증기기관",   era = 3, requires = { "steel" },     cost = { metal = 35, wood = 35 },  desc = "에너지 채집·일꾼 해금" },
-	electricity = { name = "전기",       era = 3, requires = { "steam" },     cost = { metal = 40, energy = 15 }, desc = "에너지 일꾼 생산 +2, 매일 AP +1" },
+	medicine    = { name = "의학",       era = 3, requires = { "writing" },   cost = { food = 40, wood = 25 },   desc = "역병 피해 크게 감소, 매일 불만 -3" },
+	steel       = { name = "철강",       era = 3, requires = { "bronze" },    cost = { wood = 25, stone = 30, metal = 25 }, desc = "금속 일꾼 생산 +1, 인구 상한 +15" },
+	steam       = { name = "증기기관",   era = 3, requires = { "steel" },     cost = { wood = 50, stone = 30, metal = 40 }, desc = "에너지 채집·일꾼 해금" },
+	machinery   = { name = "기계 공학",  era = 3, requires = { "steam" },     cost = { wood = 45, stone = 45, metal = 35 }, desc = "나무·돌 일꾼 생산 +1" },
+	fertilizer  = { name = "화학 비료",  era = 3, requires = { "medicine", "steam" }, cost = { food = 50, wood = 35, energy = 15 }, desc = "식량 일꾼 생산 +1" },
+	electricity = { name = "전기",       era = 3, requires = { "steam" },     cost = { wood = 45, stone = 30, metal = 45, energy = 20 }, desc = "에너지 일꾼 생산 +2, 매일 AP +1" },
 
-	rocket      = { name = "로켓·요격 미사일", era = 4, requires = { "steel" }, cost = { metal = 70, energy = 60 }, desc = "레이더와 함께 소행성 요격, 미사일 공격" },
-	radar       = { name = "레이더",     era = 4, requires = { "radio" },     cost = { metal = 50, energy = 50 }, desc = "다른 행성 좌표 탐지, 소행성 요격 조건" },
-	radio       = { name = "무선통신",   era = 4, requires = { "electricity" }, cost = { metal = 35, energy = 35 }, desc = "전 행성 라디오 방송" },
+	radio       = { name = "무선통신",   era = 4, requires = { "electricity" }, cost = { wood = 50, metal = 40, energy = 40 }, desc = "전 행성 라디오 방송, 보급 로켓" },
+	radar       = { name = "레이더",     era = 4, requires = { "radio" },     cost = { stone = 60, metal = 55, energy = 55 }, desc = "다른 행성 좌표 탐지, 소행성 요격 조건" },
+	rocket      = { name = "로켓·요격 미사일", era = 4, requires = { "steel" }, cost = { wood = 60, stone = 50, metal = 75, energy = 65 }, desc = "레이더와 함께 소행성 요격, 미사일 공격" },
+	computer    = { name = "컴퓨터",     era = 4, requires = { "radio" },     cost = { stone = 60, metal = 70, energy = 70 }, desc = "매일 AP +1" },
+	satellite   = { name = "인공위성",   era = 4, requires = { "radar", "rocket" }, cost = { wood = 70, metal = 100, energy = 100 }, desc = "재난 예고가 2일 빨라짐" },
+
+	genetics    = { name = "유전 공학",  era = 5, requires = { "medicine", "computer" }, cost = { food = 100, wood = 80, energy = 80 }, desc = "인구가 매일 1명 더 늘어남" },
+	fusion      = { name = "핵융합",     era = 5, requires = { "computer" },  cost = { stone = 120, metal = 120, energy = 100 }, desc = "에너지 일꾼 생산 +3" },
+	robotics    = { name = "로봇 공학",  era = 5, requires = { "machinery", "computer" }, cost = { wood = 100, stone = 100, metal = 150 }, desc = "모든 일꾼 생산 +1" },
+	shield      = { name = "행성 방어막", era = 5, requires = { "satellite", "fusion" }, cost = { stone = 160, metal = 180, energy = 200 }, desc = "모든 재난 피해 절반 (소행성 제외)" },
+	station     = { name = "우주 정거장", era = 5, requires = { "satellite", "robotics" }, cost = { wood = 150, stone = 150, metal = 220, energy = 220 }, desc = "인구 상한 +20" },
 }
+Config.SATELLITE_WARN = 2
+Config.SHIELD_FACTOR = 0.5
+Config.STATION_POP_CAP = 20
 
 ---------------------------------------------------------------------
 -- 증강 카드 (15장)
@@ -212,9 +229,12 @@ Config.DROUGHT_PENALTY = 0.5         -- 대비 기술이 없을 때 식량 생�
 Config.PLAGUE_LOSS = 0.3             -- 대비 기술이 없을 때 인구 감소율
 Config.COUNTER_FACTOR = 0.25         -- 대비 기술이 있으면 피해에 곱해진다
 Config.WALL_FACTOR = 0.5             -- 방벽 카드
+Config.SEVERITY_FROM = 10            -- 이 날이 지나면 재난이 날마다 세진다
+Config.SEVERITY_PER_DAY = 0.03       -- 하루에 피해 +3% (Day 30이면 1.6배)
+Config.LOSS_MAX = 0.8                -- 아무리 세져도 한 번에 이보다 많이 잃지 않는다
 
 Config.FIRST_DISASTER_DAY = 4        -- 이 날 이후부터 무작위 재난이 예약된다
-Config.DISASTER_BASE_CHANCE = 0.15   -- 매일 재난이 예약될 기본 확률
+Config.DISASTER_BASE_CHANCE = 0.25   -- 매일 재난이 예약될 기본 확률
 Config.DISASTER_DAILY_GROWTH = 0.01  -- 날마다 오르는 확률
 Config.ASTEROID_DAY_MIN = 20         -- 행성마다 소행성이 한 번 반드시 온다
 Config.ASTEROID_DAY_MAX = 28
@@ -359,9 +379,9 @@ Config.WONDER = {
 	requires = "masonry",
 	stages = {
 		{ name = "기단",      cost = { wood = 30, stone = 30 },   desc = "인구 상한 +5" },
-		{ name = "돌기둥",    cost = { stone = 45, metal = 20 },  desc = "매일 불만 -3" },
-		{ name = "전망대",    cost = { metal = 90, energy = 60 }, desc = "매일 AP +1" },
-		{ name = "별의 등불", cost = { metal = 150, energy = 150 }, desc = "30일을 버티면 황금 문명 결말" },
+		{ name = "돌기둥",    cost = { wood = 40, stone = 50, metal = 20 },  desc = "매일 불만 -3" },
+		{ name = "전망대",    cost = { wood = 70, stone = 70, metal = 90, energy = 60 }, desc = "매일 AP +1" },
+		{ name = "별의 등불", cost = { wood = 140, stone = 140, metal = 180, energy = 180 }, desc = "30일을 버티면 황금 문명 결말" },
 	},
 }
 Config.WONDER_POP_CAP = 5

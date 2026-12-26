@@ -128,6 +128,7 @@ function GameLogic.popCap(p)
 	local cap = Config.BASE_POP_CAP
 	if p.techs.masonry then cap = cap + 15 end
 	if p.techs.steel then cap = cap + 15 end
+	if p.techs.station then cap = cap + Config.STATION_POP_CAP end
 	if p.wonder >= 1 then cap = cap + Config.WONDER_POP_CAP end
 	if p.augments.shelter then cap = cap + Config.SHELTER_POP_CAP end
 	return cap
@@ -136,6 +137,7 @@ end
 function GameLogic.maxAP(p)
 	local ap = Config.BASE_AP
 	if p.techs.electricity then ap = ap + 1 end
+	if p.techs.computer then ap = ap + 1 end
 	if p.augments.gambler then ap = ap + 3 end
 	if p.wonder >= 3 then ap = ap + Config.WONDER_AP end
 	return ap
@@ -159,14 +161,30 @@ function GameLogic.workerYield(p, r)
 	if r == "food" then
 		if p.techs.fire then y = y + 1 end
 		if p.techs.farming then y = y + 1 end
+		if p.techs.fertilizer then y = y + 1 end
+	elseif r == "wood" or r == "stone" then
+		if p.techs.machinery then y = y + 1 end
 	elseif r == "metal" then
 		if p.techs.steel then y = y + 1 end
 	elseif r == "energy" then
 		if p.techs.electricity then y = y + 2 end
+		if p.techs.fusion then y = y + 3 end
 	end
+	if p.techs.robotics then y = y + 1 end
 	if p.augments.division then y = y + 1 end
 	if p.augments.artisan and (r == "metal" or r == "energy") then y = y + 1 end
 	return y
+end
+
+-- 밤마다 바뀌는 불만 (배부름과 굶주림은 빼고). 사람이 많으면 오르고 기술과 카드로 내린다
+function GameLogic.nightlyUnrest(p)
+	local n = math.floor(math.max(0, p.pop - Config.CROWD_FROM) / Config.CROWD_PER)
+	if p.techs.language then n = n - 2 end
+	if p.techs.medicine then n = n - 3 end
+	if p.wonder >= 2 then n = n + Config.WONDER_UNREST end
+	if p.augments.peace then n = n + Config.PEACE_UNREST end
+	if p.augments.mobilize then n = n + Config.MOBILIZE_UNREST end
+	return n
 end
 
 function GameLogic.assignedWorkers(p)
@@ -315,6 +333,7 @@ end
 local function warnDays(p, kind)
 	local d = Config.DISASTERS[kind].warnDays
 	if p.augments.prophet then d = d + 2 end
+	if p.techs.satellite then d = d + Config.SATELLITE_WARN end
 	return d
 end
 
@@ -500,7 +519,11 @@ function GameLogic.startDay(p, day, rng)
 			local info = Config.DISASTERS[d.kind]
 			local left = d.day - day
 			local when = left == 0 and "오늘 밤" or (left .. "일 뒤 (Day " .. d.day .. ")")
-			say(msgs, "경고: " .. josa(info.name, "이", "가") .. " " .. when .. "에 옵니다. " .. info.desc)
+			local stronger = ""
+			if d.kind ~= "asteroid" and GameLogic.severity(d.day) > 1 then
+				stronger = (" (%.1f배로 세짐)"):format(GameLogic.severity(d.day))
+			end
+			say(msgs, "경고: " .. josa(info.name, "이", "가") .. " " .. when .. "에 옵니다. " .. info.desc .. stronger)
 		end
 	end
 	return msgs
@@ -680,11 +703,20 @@ end
 ---------------------------------------------------------------------
 -- 재난 발생
 ---------------------------------------------------------------------
+-- 오늘 재난이 처음보다 몇 배 센지
+function GameLogic.severity(day)
+	return 1 + math.max(0, day - Config.SEVERITY_FROM) * Config.SEVERITY_PER_DAY
+end
+
 local function damageFactor(p, counterTech, msgs)
-	local f = 1
+	local f = GameLogic.severity(p.day)
 	if counterTech and p.techs[counterTech] then
 		f = f * Config.COUNTER_FACTOR
 		say(msgs, Config.TECHS[counterTech].name .. " 덕분에 피해가 크게 줄었습니다")
+	end
+	if p.techs.shield then
+		f = f * Config.SHIELD_FACTOR
+		say(msgs, "행성 방어막이 피해를 절반으로 막았습니다")
 	end
 	if p.wallReady then
 		p.wallReady = false
@@ -708,11 +740,11 @@ local function strike(p, d, msgs)
 	elseif d.kind == "drought" then
 		local f = damageFactor(p, info.counter, msgs)
 		p.droughtDaysLeft = Config.DROUGHT_DAYS
-		p.droughtPenalty = Config.DROUGHT_PENALTY * f
+		p.droughtPenalty = math.min(Config.LOSS_MAX, Config.DROUGHT_PENALTY * f)
 		say(msgs, "가뭄이 시작됐습니다. " .. Config.DROUGHT_DAYS .. "일간 식량 생산 -" .. round(p.droughtPenalty * 100) .. "%")
 	elseif d.kind == "plague" then
 		local f = damageFactor(p, info.counter, msgs)
-		local loss = round(p.pop * Config.PLAGUE_LOSS * f)
+		local loss = round(p.pop * math.min(Config.LOSS_MAX, Config.PLAGUE_LOSS * f))
 		p.pop = math.max(0, p.pop - loss)
 		GameLogic.trimJobs(p)
 		say(msgs, "역병이 돌았습니다. 인구 -" .. loss)
@@ -791,7 +823,8 @@ function GameLogic.endDay(p, day, rng)
 		p.unrest = p.unrest + Config.FED_UNREST
 		local cap = GameLogic.popCap(p)
 		if p.res.food >= 5 and p.pop < cap then
-			local growth = p.augments.fertility and 2 or 1
+			local growth = 1 + (p.techs.genetics and 1 or 0)
+			if p.augments.fertility then growth = growth * 2 end
 			p.pop = math.min(cap, p.pop + growth)
 			say(msgs, "인구가 늘었습니다 (" .. p.pop .. "명)")
 		end
@@ -804,13 +837,8 @@ function GameLogic.endDay(p, day, rng)
 		say(msgs, "식량이 모자랍니다! 인구 -" .. lost .. ", 불만 +" .. Config.STARVE_UNREST)
 	end
 
-	-- 3. 기술로 불만 감소
-	if p.techs.language then p.unrest = p.unrest - 2 end
-	if p.techs.medicine then p.unrest = p.unrest - 3 end
-	if p.wonder >= 2 then p.unrest = p.unrest + Config.WONDER_UNREST end
-	if p.augments.peace then p.unrest = p.unrest + Config.PEACE_UNREST end
-	if p.augments.mobilize then p.unrest = p.unrest + Config.MOBILIZE_UNREST end
-	p.unrest = clamp(p.unrest, 0, Config.MAX_UNREST)
+	-- 3. 인구, 기술, 카드에 따른 불만 변화
+	p.unrest = clamp(p.unrest + GameLogic.nightlyUnrest(p), 0, Config.MAX_UNREST)
 
 	-- 4. 도박꾼 카드
 	if p.augments.gambler and rng:NextNumber() < 0.1 then
@@ -867,6 +895,9 @@ function GameLogic.advice(p)
 		return "오늘 밤 식량이 모자랍니다. 식량을 채집하거나 식량 일꾼을 늘리세요"
 	end
 	if p.unrest >= 60 then return "불만이 높습니다. 100이 되면 문명이 무너집니다" end
+	if p.unrest >= 25 and GameLogic.nightlyUnrest(p) + Config.FED_UNREST > 0 then
+		return p.techs.medicine and "사람이 많아 불만이 쌓입니다. 하늘탑 돌기둥이나 축제로 달래세요" or "사람이 많아 불만이 쌓입니다. 언어와 의학이 불만을 낮춥니다"
+	end
 	for _, w in ipairs(GameLogic.visibleWarnings(p)) do
 		if not w.prepared then return w.name .. "에 대비하려면: " .. w.counter .. " 연구" end
 	end
@@ -878,6 +909,9 @@ function GameLogic.advice(p)
 		return "Day " .. Config.ASTEROID_DAY_MIN .. "부터 소행성이 옵니다. 그 전에 레이더와 로켓을 연구하세요"
 	end
 	if p.wonder < #Config.WONDER.stages then return "하늘탑을 끝까지 올리면 황금 문명 결말을 봅니다" end
+	for _, id in ipairs(Config.TECH_ORDER) do
+		if not p.techs[id] then return "남은 기술에 도전해 보세요. 배울수록 점수가 오릅니다" end
+	end
 	return "이제 마지막 날까지 버티기만 하면 됩니다"
 end
 
@@ -933,12 +967,15 @@ function GameLogic.snapshot(p)
 		maxAP = GameLogic.maxAP(p),
 		researchAP = GameLogic.researchAP(p),
 		unrest = p.unrest,
+		unrestNightly = GameLogic.nightlyUnrest(p) + Config.FED_UNREST, -- 배불리 먹었을 때
 		jobs = p.jobs,
 		gather = gather,
 		yields = yields,
 		unlocked = unlocked,
 		techs = techs,
 		augments = augments,
+		-- 한 번 쓰면 끝나는 카드 가운데 이미 쓴 것
+		spentAugments = { genius = p.augments.genius and not p.geniusReady or nil, wall = p.augments.wall and not p.wallReady or nil },
 		augmentOffer = p.augmentOffer,
 		rerollsLeft = p.rerollsLeft,
 		warnings = GameLogic.visibleWarnings(p),

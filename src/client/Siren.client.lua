@@ -47,7 +47,7 @@ end
 -- 경보 띠: 양쪽에서 도는 사이렌과 재난 이름
 ---------------------------------------------------------------------
 local alertGui = make("ScreenGui", { Name = "SirenAlert", ResetOnSpawn = false, DisplayOrder = 5, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, playerGui)
-local band = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.26, 0), Size = UDim2.new(0, 460, 0, 92), BackgroundColor3 = Color3.fromRGB(52, 12, 18), BackgroundTransparency = 0.08 }, alertGui)
+local band = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 0), Size = UDim2.new(0, 460, 0, 92), BackgroundColor3 = Color3.fromRGB(52, 12, 18), BackgroundTransparency = 0.08 }, alertGui)
 make("UICorner", { CornerRadius = UDim.new(0, 16) }, band)
 make("UIStroke", { Color = RED, Thickness = 3 }, band)
 local bandScale = make("UIScale", { Scale = 1 }, band)
@@ -92,9 +92,10 @@ end
 
 local function ring(kind)
 	finish()
+	if player:GetAttribute("CivEnded") then return end
 	local info = Config.DISASTERS[kind]
 	title.Text = TEXT[kind] or (info.name .. " 발생!")
-	alertGui.Enabled = not player:GetAttribute("CivEnded")
+	alertGui.Enabled = true
 	tintGui.Enabled = not player:GetAttribute("NoFlash")
 	-- 작은 화면에서는 띠를 줄인다
 	bandScale.Scale = math.clamp(alertGui.AbsoluteSize.X / 1280, 0.5, 1.2)
@@ -104,11 +105,11 @@ local function ring(kind)
 	local time, nextTone, high = 0, 0, true
 	running = RunService.Heartbeat:Connect(function(dt)
 		time = time + dt
-		if time >= Config.SIREN_SECONDS then
+		-- 결말이 나면 결말 연출(Ending)에 자리를 내준다
+		if time >= Config.SIREN_SECONDS or player:GetAttribute("CivEnded") then
 			finish()
 			return
 		end
-		alertGui.Enabled = not player:GetAttribute("CivEnded")
 		-- 0에서 시작해 1까지 올랐다 내려오는 부드러운 물결
 		local wave = (1 - math.cos(time * Config.SIREN_PULSES_PER_SECOND * math.pi * 2)) / 2
 		tint.BackgroundTransparency = 1 - 0.16 * wave

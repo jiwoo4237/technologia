@@ -256,7 +256,7 @@ function PlanetBuilder.addBuilding(slot, techId, techName)
 	local info = planets[slot]
 	if not info then return end
 	info.buildings = info.buildings + 1
-	local base = facingCenter(info.center, info.surfaceY, (info.buildings / 15) * math.pi * 2, 45)
+	local base = facingCenter(info.center, info.surfaceY, (info.buildings / #Config.TECH_ORDER) * math.pi * 2, 48)
 	local m = Instance.new("Model")
 	m.Name = "Building_" .. techId
 	local parts = Shapes.make(Shapes.TECHS[techId], base, m)

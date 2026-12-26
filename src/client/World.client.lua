@@ -44,6 +44,7 @@ local CLOTHES = {
 	Color3.fromRGB(226, 214, 186),
 	Color3.fromRGB(74, 92, 128),
 	Color3.fromRGB(240, 244, 250),
+	Color3.fromRGB(120, 214, 232),
 }
 local SKINS = {
 	Color3.fromRGB(244, 208, 172),

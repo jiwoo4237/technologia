@@ -120,6 +120,22 @@ local function costText(cost)
 	return table.concat(parts, ", ")
 end
 
+-- 비용을 아이콘과 숫자로 한 줄에. 모자란 자원은 빨갛게
+local function costRow(parent, cost, x, y)
+	local free = true
+	for _, r in ipairs(Config.RESOURCES) do
+		local n = cost[r]
+		if n and n > 0 then
+			free = false
+			Icons.draw(parent, r, 16, { Position = UDim2.new(0, x, 0, y + 1) })
+			local digits = #tostring(n) * 9
+			text(parent, tostring(n), { Position = UDim2.new(0, x + 19, 0, y), Size = UDim2.new(0, digits + 4, 0, 18), TextSize = 13, Font = Enum.Font.GothamBold, TextWrapped = false, TextColor3 = (state.res[r] or 0) >= n and C.text or C.warn })
+			x = x + 27 + digits
+		end
+	end
+	if free then text(parent, "무료", { Position = UDim2.new(0, x, 0, y), Size = UDim2.new(0, 60, 0, 18), TextSize = 13, Font = Enum.Font.GothamBold, TextColor3 = C.good }) end
+end
+
 local function canAfford(cost)
 	for r, amount in pairs(cost) do
 		if (state.res[r] or 0) < amount then return false end
@@ -298,6 +314,7 @@ local readyLabel = text(readyButton, "하루 마치기", { Position = UDim2.new(
 
 -- 하루 마치기 양옆: 게임 방법, 날기
 local helpPage = nil       -- 게임 방법 창에서 보고 있는 쪽 (닫혀 있으면 nil)
+local showCards = false    -- 그동안 고른 증강 카드 창을 열었는지
 local showCollection = false -- 대기실에서 결말 도감을 펼쳤는지
 local helpButton = button(gui, "?", true, function()
 	helpPage = 1
@@ -313,6 +330,23 @@ text(flyButton, "날기", { Position = UDim2.new(0, 46, 0, 7), Size = UDim2.new(
 text(flyButton, "F 키", { Position = UDim2.new(0, 46, 0, 25), Size = UDim2.new(1, -50, 0, 15), TextSize = 11, TextColor3 = C.quiet })
 player:GetAttributeChangedSignal("Flying"):Connect(function()
 	flyButton.BackgroundColor3 = player:GetAttribute("Flying") and C.button or C.card
+end)
+
+-- 위쪽 바 아래: 그동안 고른 증강 카드. 누르면 설명이 크게 열린다
+local cardStrip = make("TextButton", {
+	Text = "",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 142),
+	Size = UDim2.new(0, 0, 0, 48),
+	BackgroundColor3 = C.panel,
+	BackgroundTransparency = 0.12,
+	Visible = false,
+}, gui)
+corner(cardStrip, 10)
+stroke(cardStrip)
+cardStrip.MouseButton1Click:Connect(function()
+	showCards = true
+	render()
 end)
 
 -- 첫 판 따라 하기 안내
@@ -404,19 +438,28 @@ end
 
 local function renderResearch()
 	text(content, "연구 1회에 AP " .. state.researchAP .. " · 연구하면 행성에 건물이 생깁니다.", { TextColor3 = C.quiet, TextSize = 13, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 0 })
+	-- 지금 할 수 있는 연구를 맨 위에, 끝낸 연구는 맨 아래에
+	local list = {}
+	for _, group in ipairs({ "available", "locked", "done" }) do
+		for _, t in ipairs(state.techs) do
+			if t.status == group then table.insert(list, t) end
+		end
+	end
+	local TITLES = { available = "지금 할 수 있는 연구", locked = "아직 잠긴 연구", done = "끝낸 연구" }
 	local order = 0
-	local lastEra = 0
-	for _, t in ipairs(state.techs) do
+	local lastGroup = nil
+	for _, t in ipairs(list) do
 		local tech = Config.TECHS[t.id]
-		if tech.era ~= lastEra then
-			lastEra = tech.era
+		if t.status ~= lastGroup then
+			lastGroup = t.status
 			order = order + 1
-			text(content, Config.ERA_NAMES[tech.era], { Font = Enum.Font.GothamBold, TextColor3 = C.quiet, LayoutOrder = order })
+			text(content, TITLES[t.status], { Font = Enum.Font.GothamBold, TextColor3 = t.status == "available" and C.gold or C.quiet, LayoutOrder = order })
 		end
 		order = order + 1
-		local card, tile = artCard(88, order)
+		local card, tile = artCard(t.status == "done" and 88 or 108, order)
 		Art.object(tile, "tech", t.id, { Size = UDim2.fromScale(1, 1), ImageTransparency = t.status == "locked" and 0.65 or 0 })
 		text(card, tech.name, { Position = UDim2.new(0, 90, 0, 7), Size = UDim2.new(1, -98, 0, 18), Font = Enum.Font.GothamBold })
+		text(card, Config.ERA_NAMES[tech.era], { Position = UDim2.new(1, -78, 0, 7), Size = UDim2.new(0, 70, 0, 18), TextSize = 11, TextColor3 = C.quiet, TextXAlignment = Enum.TextXAlignment.Right })
 		text(card, tech.desc, { Position = UDim2.new(0, 90, 0, 25), Size = UDim2.new(1, -98, 0, 28), TextSize = 12, TextColor3 = C.quiet, TextYAlignment = Enum.TextYAlignment.Top })
 		if t.status == "done" then
 			Icons.draw(card, "check", 18, { Position = UDim2.new(0, 90, 0, 60) })
@@ -426,13 +469,15 @@ local function renderResearch()
 			for _, req in ipairs(tech.requires) do
 				table.insert(reqs, Config.TECHS[req].name)
 			end
-			Icons.draw(card, "lock", 18, { Position = UDim2.new(0, 90, 0, 60) })
-			text(card, table.concat(reqs, ", ") .. " 먼저", { Position = UDim2.new(0, 114, 0, 58), Size = UDim2.new(1, -120, 0, 22), TextColor3 = C.quiet, TextSize = 13 })
+			costRow(card, t.cost, 90, 55)
+			Icons.draw(card, "lock", 18, { Position = UDim2.new(0, 90, 0, 80) })
+			text(card, table.concat(reqs, ", ") .. " 먼저", { Position = UDim2.new(0, 114, 0, 78), Size = UDim2.new(1, -120, 0, 22), TextColor3 = C.quiet, TextSize = 13 })
 		else
 			local enabled = canAfford(t.cost) and state.ap >= state.researchAP
-			button(card, "연구 · " .. costText(t.cost), enabled, function()
+			costRow(card, t.cost, 90, 55)
+			button(card, "연구 · " .. state.researchAP .. " AP", enabled, function()
 				send("research", t.id)
-			end, { Position = UDim2.new(0, 90, 0, 54), Size = UDim2.new(1, -98, 0, 28), TextSize = 13 })
+			end, { Position = UDim2.new(0, 90, 0, 76), Size = UDim2.new(1, -98, 0, 26), TextSize = 13 })
 		end
 	end
 end
@@ -479,7 +524,11 @@ local function renderExplore()
 	if not nextStage then
 		text(card, "완성! 마지막 날까지 버티면 황금 문명입니다.", { Position = UDim2.new(0, 130, 0, 166), Size = UDim2.new(1, -138, 0, 60), TextSize = 13, TextColor3 = C.gold })
 	else
-		text(card, state.canWonder and costText(nextStage.cost) or (Config.TECHS[Config.WONDER.requires].name .. " 연구 필요"), { Position = UDim2.new(0, 130, 0, 166), Size = UDim2.new(1, -138, 0, 22), TextSize = 13, TextColor3 = C.quiet })
+		if state.canWonder then
+			costRow(card, nextStage.cost, 130, 168)
+		else
+			text(card, Config.TECHS[Config.WONDER.requires].name .. " 연구 필요", { Position = UDim2.new(0, 130, 0, 166), Size = UDim2.new(1, -138, 0, 22), TextSize = 13, TextColor3 = C.quiet })
+		end
 		local enabled = state.canWonder and canAfford(nextStage.cost) and state.ap >= Config.AP_COST.wonder
 		button(card, nextStage.name .. " 올리기 · " .. Config.AP_COST.wonder .. " AP", enabled, function()
 			send("wonder")
@@ -499,11 +548,10 @@ local function renderPlanets()
 	text(head, state.planetName, { Position = UDim2.new(0, 90, 0, 10), Size = UDim2.new(1, -98, 0, 22), TextSize = 18, Font = Enum.Font.GothamBold })
 	text(head, planet and planet.desc or "", { Position = UDim2.new(0, 90, 0, 34), Size = UDim2.new(1, -98, 0, 40), TextColor3 = C.quiet, TextSize = 13, TextYAlignment = Enum.TextYAlignment.Top })
 
-	local augNames = {}
-	for _, id in ipairs(state.augments) do
-		table.insert(augNames, Config.AUGMENTS[id].name)
-	end
-	text(content, "보유 증강: " .. (#augNames > 0 and table.concat(augNames, ", ") or "없음"), { TextSize = 13, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 36) })
+	button(content, "내 증강 카드 " .. #state.augments .. "장 보기", #state.augments > 0, function()
+		showCards = true
+		render()
+	end, { LayoutOrder = 2, Size = UDim2.new(1, -8, 0, 32), TextSize = 13 })
 
 	if not state.isMulti then
 		text(content, "싱글 게임입니다. 친구와 함께 들어오면 다른 행성이 보입니다.", { TextColor3 = C.quiet, TextSize = 13, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 3 })
@@ -718,7 +766,7 @@ local HELP = {
 	{ title = "당신은 이 행성의 창조주", scene = "title", lines = {
 		{ "sun", "30일을 버티면 이깁니다. 하루는 " .. Config.DAY_SECONDS .. "초입니다." },
 		{ "food", "밤마다 한 사람이 식량 1을 먹습니다. 굶으면 인구가 줄어요." },
-		{ "unrest", "불만이 100이 되면 문명이 무너집니다." },
+		{ "unrest", "사람이 많아지면 불만이 올라요. 100이 되면 문명이 무너집니다." },
 	} },
 	{ title = "하루에 할 일", lines = {
 		{ "gather", "채집: AP를 써서 자원을 모읍니다. 행성의 자원을 눌러도 돼요." },
@@ -733,6 +781,7 @@ local HELP = {
 		{ "earthquake", "지진: 석조 건축을 연구하세요." },
 		{ "alien", "외계인 침공: 로켓·요격 미사일을 연구하세요." },
 		{ "asteroid", "소행성: Day " .. Config.ASTEROID_DAY_MIN .. "부터 옵니다. 레이더와 로켓이 둘 다 있어야 막아요." },
+		{ "advice", "Day " .. Config.SEVERITY_FROM .. "이 지나면 재난이 날마다 더 세져요." },
 	} },
 	{ title = "날기와 화면 설정", settings = true, lines = {
 		{ "fly", "F 키나 날기 버튼으로 켜고 끕니다. 보는 쪽으로 날아가요." },
@@ -761,8 +810,8 @@ local function renderHelp()
 		text(row, line[2], { Position = UDim2.new(0, 52, 0, 0), Size = UDim2.new(1, -56, 1, 0), TextSize = 15 })
 	end
 	if page.settings then
-		setting(20, "siren", "재난 때 붉은 화면", "NoFlash")
-		setting(21, "radio", "사이렌 소리", "NoSiren")
+		setting(20, "siren", "재난·결말 화면 효과", "NoFlash")
+		setting(21, "radio", "사이렌·결말 소리", "NoSiren")
 	end
 	local nav = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 42), LayoutOrder = 30 }, overlay)
 	button(nav, "이전", helpPage > 1, function()
@@ -793,9 +842,49 @@ local KIND_COLORS = {
 	["위험 감수"] = Color3.fromRGB(255, 120, 100),
 }
 
+-- 위쪽 바 아래의 작은 카드 줄
+local function renderCardStrip(show)
+	clear(cardStrip)
+	cardStrip.Visible = show and #state.augments > 0
+	if not cardStrip.Visible then return end
+	text(cardStrip, "내 카드", { Position = UDim2.new(0, 10, 0, 0), Size = UDim2.new(0, 48, 1, 0), TextSize = 12, Font = Enum.Font.GothamBold, TextColor3 = C.quiet, TextWrapped = false })
+	for i, id in ipairs(state.augments) do
+		local tile = make("Frame", { BackgroundColor3 = C.card, Position = UDim2.new(0, 60 + (i - 1) * 44, 0, 5), Size = UDim2.new(0, 38, 0, 38) }, cardStrip)
+		corner(tile, 7)
+		stroke(tile, KIND_COLORS[Config.AUGMENTS[id].kind], 2)
+		Art.object(tile, "card", id, { Size = UDim2.fromScale(1, 1), ImageTransparency = state.spentAugments[id] and 0.6 or 0 })
+	end
+	cardStrip.Size = UDim2.new(0, 60 + #state.augments * 44, 0, 48)
+end
+
+-- 그동안 고른 카드와 효과
+local function renderCards()
+	text(overlay, "내 증강 카드 " .. #state.augments .. "장", { TextSize = 22, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 1 })
+	local rows = math.ceil(#state.augments / 2)
+	local grid = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, rows * 76 - 8), LayoutOrder = 2 }, overlay)
+	for i, id in ipairs(state.augments) do
+		local aug = Config.AUGMENTS[id]
+		local spent = state.spentAugments[id]
+		local card = make("Frame", { BackgroundColor3 = C.card, Position = UDim2.new((i - 1) % 2 * 0.5, (i - 1) % 2 * 4, 0, math.floor((i - 1) / 2) * 76), Size = UDim2.new(0.5, -4, 0, 68) }, grid)
+		corner(card, 8)
+		stroke(card, KIND_COLORS[aug.kind], 2)
+		local tile = make("Frame", { BackgroundColor3 = C.panel, Position = UDim2.new(0, 8, 0, 8), Size = UDim2.new(0, 52, 0, 52) }, card)
+		corner(tile, 7)
+		Art.object(tile, "card", id, { Size = UDim2.fromScale(1, 1), ImageTransparency = spent and 0.6 or 0 })
+		text(card, aug.name .. (spent and " (사용함)" or ""), { Position = UDim2.new(0, 70, 0, 7), Size = UDim2.new(1, -76, 0, 20), Font = Enum.Font.GothamBold, TextColor3 = spent and C.quiet or C.text, TextWrapped = false })
+		text(card, aug.desc, { Position = UDim2.new(0, 70, 0, 28), Size = UDim2.new(1, -76, 0, 32), TextSize = 12, TextColor3 = C.quiet, TextYAlignment = Enum.TextYAlignment.Top })
+	end
+	button(overlay, "닫기", true, function()
+		showCards = false
+		render()
+	end, { LayoutOrder = 3 })
+end
+
 local function renderOverlay()
 	clear(overlay)
 	local phase = ReplicatedStorage:GetAttribute("Phase")
+	-- 새 카드나 사건이 오면 그쪽을 먼저 보여 준다
+	if showCards and not (phase == "running" and state and state.alive and not state.augmentOffer and not state.event) then showCards = false end
 
 	-- 로비 안내는 화면 아래에 작게 두어 우주 대기실을 가리지 않는다
 	local small = phase == "lobby" and not helpPage and not showCollection
@@ -805,6 +894,12 @@ local function renderOverlay()
 		overlay.Position = UDim2.new(0.5, 0, 0.5, 0)
 		overlay.Visible = true
 		renderHelp()
+		return
+	elseif showCards then
+		overlay.AnchorPoint = Vector2.new(0.5, 0.5)
+		overlay.Position = UDim2.new(0.5, 0, 0.5, 0)
+		overlay.Visible = true
+		renderCards()
 		return
 	elseif phase == "lobby" or (state and state.spectator) then
 		overlay.AnchorPoint = Vector2.new(0.5, 1)
@@ -898,6 +993,11 @@ local function renderOverlay()
 				send("pickAugment", id)
 			end)
 		end
+		if #state.augments > 0 then
+			local names = {}
+			for _, id in ipairs(state.augments) do table.insert(names, Config.AUGMENTS[id].name) end
+			text(overlay, "지금까지 고른 카드: " .. table.concat(names, ", "), { TextSize = 12, TextColor3 = C.quiet, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 4 })
+		end
 		button(overlay, "다시 뽑기 (" .. state.rerollsLeft .. "회 남음)", state.rerollsLeft > 0, function() send("reroll") end, { LayoutOrder = 3 })
 		return
 	end
@@ -939,7 +1039,8 @@ local function renderTop()
 
 	setChipIcon(unrestChip, state.unrest >= 40 and "unrest" or "calm")
 	unrestChip.main.Text = "불만 " .. state.unrest
-	unrestChip.sub.Text = Config.MAX_UNREST .. "이면 멸종"
+	unrestChip.sub.Text = "밤마다 " .. (state.unrestNightly > 0 and "+" or "") .. state.unrestNightly
+	unrestChip.sub.TextColor3 = state.unrestNightly > 0 and C.warn or C.quiet
 	unrestChip.bar.Size = UDim2.new(math.clamp(state.unrest / Config.MAX_UNREST, 0, 1), 0, 1, 0)
 
 	for _, r in ipairs(Config.RESOURCES) do
@@ -1025,7 +1126,7 @@ local function renderGuide(playing)
 	for id, mark in pairs(marks) do
 		mark.Enabled = step ~= nil and step.tab == id and currentTab ~= id
 	end
-	guidePanel.Visible = step ~= nil and not state.event and not helpPage
+	guidePanel.Visible = step ~= nil and not state.event and not helpPage and not showCards
 	if not guidePanel.Visible then return end
 	clear(guidePanel)
 	Icons.draw(guidePanel, step.icon, 42, { Position = UDim2.new(0, 14, 0, 14) })
@@ -1049,6 +1150,7 @@ render = function()
 	readyButton.Visible = playing and not overlay.Visible
 	helpButton.Visible = readyButton.Visible
 	flyButton.Visible = readyButton.Visible
+	renderCardStrip(playing and not overlay.Visible)
 	renderGuide(playing)
 	if not playing then return end
 

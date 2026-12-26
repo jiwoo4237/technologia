@@ -158,6 +158,22 @@ end
 do -- 데이터가 서로 맞는지
 	check(#Config.AUGMENT_ORDER == 15, "증강 카드 15장")
 	for _, id in ipairs(Config.AUGMENT_ORDER) do check(Config.AUGMENTS[id] and #Config.AUGMENTS[id].stats >= 1, "카드 데이터: " .. id) end
+	check(#Config.TECH_ORDER == 24, "기술 24개")
+	local techs = 0
+	for id, t in pairs(Config.TECHS) do
+		techs = techs + 1
+		check(Config.ERA_NAMES[t.era], "기술 시대: " .. id)
+		if t.era >= 2 then check(t.cost.wood or t.cost.stone, "높은 단계도 나무나 돌이 든다: " .. id) end
+		local kinds = 0
+		for _ in pairs(t.cost) do kinds = kinds + 1 end
+		check(kinds <= 4, "비용은 한 줄에 들어가게 네 가지까지: " .. id)
+	end
+	check(techs == #Config.TECH_ORDER, "순서에 빠진 기술이 없다")
+	local known = {}
+	for _, id in ipairs(Config.TECH_ORDER) do
+		for _, req in ipairs(Config.TECHS[id].requires) do check(known[req], "선행 기술이 앞에 온다: " .. id) end
+		known[id] = true
+	end
 	check(Config.SIREN_PULSES_PER_SECOND <= 1, "붉은 화면은 1초에 한 번 이하로 깜빡인다")
 	for _, id in ipairs(Config.ENDING_ORDER) do check(Config.ENDINGS[id] and Config.BADGES[id], "결말 데이터: " .. id) end
 	for _, d in ipairs(Config.RANDOM_DISASTERS) do check(Config.TECHS[Config.DISASTERS[d.kind].counter], "대비 기술: " .. d.kind) end
@@ -267,6 +283,29 @@ do -- 조사
 	check(GameLogic.josa("지진", "이", "가") == "지진이" and GameLogic.josa("언어", "을", "를") == "언어를" and GameLogic.josa("식량 10", "을", "를") == "식량 10을", "받침에 맞는 조사")
 end
 
+do -- 날이 갈수록 세지는 재난, 방어막, 사람이 많을 때의 불만
+	check(GameLogic.severity(Config.SEVERITY_FROM) == 1 and GameLogic.severity(30) > 1.5, "재난은 날마다 세진다")
+	local function plague(shield)
+		local p = fresh()
+		p.pop, p.res.food, p.day = 40, 200, 30
+		p.techs.shield = shield
+		table.insert(p.disasters, { kind = "plague", day = 29, warned = true })
+		p.day = 29
+		GameLogic.endDay(p, 29, newRng(3))
+		return p.pop
+	end
+	check(plague(true) > plague(nil), "행성 방어막은 재난 피해를 줄인다")
+	local p = fresh()
+	p.pop = 10
+	local small = GameLogic.nightlyUnrest(p)
+	p.pop = 30
+	check(GameLogic.nightlyUnrest(p) == small + 5, "사람이 많으면 불만이 오른다")
+	p.techs.station = true
+	check(GameLogic.popCap(p) == Config.BASE_POP_CAP + Config.STATION_POP_CAP, "우주 정거장은 인구 상한을 늘린다")
+	p.augments.wall = true
+	check(GameLogic.snapshot(p).spentAugments.wall == true, "쓴 방벽은 사용함으로 보인다")
+end
+
 do -- 점수
 	local p = fresh()
 	local low = GameLogic.score(p)
@@ -282,10 +321,11 @@ print(("단위 테스트: %d 통과, %d 실패"):format(passed, failed))
 local PRIORITY = {
 	"fire", "farming", "stone_tools", "language", "bronze", "irrigation", "writing",
 	"masonry", "steel", "medicine", "steam", "electricity", "radio", "radar", "rocket",
+	"computer", "machinery", "fertilizer", "robotics", "fusion", "satellite", "genetics", "shield", "station",
 }
 
 -- slow: 하루 AP 2를 허비하고, 사건을 안 고르고, 탐험·하늘탑을 모르는 초보
-local function botPlay(p, day, rng, slow)
+local function botPlay(p, day, rng, slow, noWonder)
 	if p.augmentOffer then GameLogic.pickAugment(p, p.augmentOffer[1]) end
 	if slow then
 		p.ap = math.max(0, p.ap - 2)
@@ -315,9 +355,10 @@ local function botPlay(p, day, rng, slow)
 			if GameLogic.isResourceUnlocked(p, r) and p.res[r] < amount then table.insert(needs, r) end
 		end
 	end
-	-- 기술을 다 배웠으면 하늘탑
-	local stage = not target and not slow and Config.WONDER.stages[p.wonder + 1]
+	-- 소행성을 막을 수 있게 되면 하늘탑이 먼저
+	local stage = p.techs.radar and p.techs.rocket and not slow and not noWonder and Config.WONDER.stages[p.wonder + 1]
 	if stage then
+		target, needs = nil, {}
 		GameLogic.buildWonder(p)
 		for r, amount in pairs(stage.cost) do
 			if p.res[r] < amount then table.insert(needs, r) end
@@ -344,8 +385,9 @@ local function botPlay(p, day, rng, slow)
 	end
 end
 
-local function simulate(title, slow)
+local function simulate(title, slow, noWonder)
 	local results, techDays = {}, {}
+	local early, techCount, most, deaths = 0, 0, 0, {}
 	for seed = 1, 200 do
 		local rng = newRng(seed * 7919)
 		local planet = Config.PLANETS[(seed % #Config.PLANETS) + 1]
@@ -353,11 +395,18 @@ local function simulate(title, slow)
 		local doneDay
 		for day = 1, Config.TOTAL_DAYS do
 			GameLogic.startDay(p, day, rng)
-			botPlay(p, day, rng, slow)
+			botPlay(p, day, rng, slow, noWonder)
 			GameLogic.endDay(p, day, rng)
 			if not doneDay and p.techs.radar and p.techs.rocket then doneDay = day end
 			if not p.alive then break end
 		end
+		if not Config.ENDINGS[p.ending].win then
+			table.insert(deaths, p.day)
+			if p.day <= 10 then early = early + 1 end
+		end
+		local n = 0
+		for _ in pairs(p.techs) do n = n + 1 end
+		techCount, most = techCount + n, math.max(most, n)
 		local key = planet.name .. " / " .. (p.ending or "?")
 		results[key] = (results[key] or 0) + 1
 		table.insert(techDays, doneDay or 99)
@@ -369,9 +418,11 @@ local function simulate(title, slow)
 	print("\n" .. title .. " 200판 결과 (행성 / 결말):")
 	for _, k in ipairs(keys) do print(("  %-28s %d"):format(k, results[k])) end
 	print(("레이더+미사일 완성일: 하위 25%% Day %d, 중앙값 Day %d, 상위 25%% Day %d (99 = 30일 안에 못 함)"):format(techDays[50], techDays[100], techDays[150]))
+	print(("패배 %d판 (Day 10 안에 %d판), 끝났을 때 배운 기술 평균 %.1f개, 최대 %d개 / %d개"):format(#deaths, early, techCount / 200, most, #Config.TECH_ORDER))
 end
 
 simulate("능숙한 봇", false)
+simulate("연구만 하는 능숙한 봇", false, true)
 simulate("서툰 봇", true)
 
 if failed > 0 then os.exit(1) end

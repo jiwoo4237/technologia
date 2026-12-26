@@ -16,8 +16,8 @@ rojo serve
 - 하루 루프: 60초 동안 모두 동시에 행동(AP 5), 시간이 끝나거나 모두 "하루 마치기"를 누르면 밤 정산
 - 자원 5종 채집 (버튼 또는 행성 위 덤불·나무·바위·광석·수정 클릭)
 - 원시인 직업 배치 → 밤마다 자동 생산 (자동화)
-- 테크트리 15개, 연구하면 기술마다 다른 모양의 건물이 행성에 생김
-- 증강 카드 15장 (3일마다 3장 중 1장, 리롤 1회)
+- 테크트리 24개(5시대), 연구하면 기술마다 다른 모양의 건물이 행성에 생김. 높은 단계에도 나무·돌이 든다
+- 증강 카드 15장 (3일마다 3장 중 1장, 리롤 1회). 그동안 고른 카드는 위쪽 바 아래에 늘 보이고, 누르면 설명이 열린다
 - 재난 5종 (가뭄, 역병, 지진, 외계인 침공, 소행성) + 예고, 대비 기술 안내, 화면 연출
 - 선택 사건 10종 (4일마다 하나, 대가와 확률이 있는 답 고르기)
 - 탐험지 5곳 (유적, 동굴, 샘, 운석 구덩이, 우주선. 판마다 나타나는 순서와 보상이 다름)
@@ -50,6 +50,7 @@ src/
     World.client.lua        주민과 재난 연출
     Fly.client.lua          날아다니기
     Siren.client.lua        재난 경보 화면과 소리
+    Ending.client.lua       승리·패배 화면 연출과 소리
     Icons.lua               아이콘 (UI 도형으로 직접 그림)
     Art.lua                 일러스트 (3D 모형을 화면에 그림: 사건, 카드, 결말)
 tests/
@@ -106,6 +107,7 @@ bash setup/setup-mac.sh
 | src/client/World.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | World |
 | src/client/Fly.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Fly |
 | src/client/Siren.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Siren |
+| src/client/Ending.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | Ending |
 | src/client/HUD.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | HUD |
 
 이름이 정확히 같아야 `require`가 찾는다.
@@ -119,8 +121,15 @@ bash setup/setup-mac.sh
 
 ## 밸런스 메모
 
-봇 200판 시뮬레이션에서 레이더+미사일 완성은 능숙한 봇이 중앙값 Day 19, AP를 허비하고 탐험을 모르는 서툰 봇이 Day 22이고, 소행성은 Day 20–28에 온다.
-능숙한 봇은 거의 다 황금 문명, 서툰 봇은 약 80%가 생존한다. 너무 어렵거나 쉬우면 `Config.lua`의 4시대 기술 비용부터, 황금 문명 난이도는 `Config.WONDER`의 비용으로 조정한다.
+`tests/test_logic.lua`가 봇으로 200판씩 돌린 결과다.
+
+| 봇 | 생존 | 황금 문명 | 레이더+미사일 완성(중앙값) |
+| --- | --- | --- | --- |
+| 능숙한 봇 | 93% | 36% | Day 20 |
+| 서툰 봇 (AP를 허비하고 탐험을 모름) | 54% | 없음 | Day 26 |
+
+소행성은 Day 20–28에 온다. Day 10 전에 지는 판은 없다. 사람이 하면 다를 수 있으니 직접 해 보고 조정한다.
+너무 어렵거나 쉬우면 `Config.lua`의 4시대 기술 비용부터, 재난 세기는 `SEVERITY_PER_DAY`, 불만은 `CROWD_PER`, 황금 문명 난이도는 `Config.WONDER`의 비용으로 조정한다.
 
 ## 사이렌 소리 바꾸기
 
