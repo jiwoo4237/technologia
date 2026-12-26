@@ -11,6 +11,7 @@ local GameLogic = require(Shared:WaitForChild("GameLogic"))
 GameLogic.init(Config)
 local PlanetBuilder = require(script.Parent:WaitForChild("PlanetBuilder"))
 local LobbyBuilder = require(script.Parent:WaitForChild("LobbyBuilder"))
+local SaveStore = require(script.Parent:WaitForChild("SaveStore"))
 LobbyBuilder.build()
 LobbyBuilder.setMood("lobby")
 
@@ -28,6 +29,7 @@ end
 local ActionRemote = makeRemote("Action") -- 클라이언트 → 서버
 local StateRemote = makeRemote("State")   -- 서버 → 클라이언트 (내 문명 상태)
 local LogRemote = makeRemote("Log")       -- 서버 → 클라이언트 (알림 한 줄)
+local FxRemote = makeRemote("Fx")         -- 서버 → 클라이언트 (재난·결말 연출: 종류, 행성 위치)
 remotes.Parent = ReplicatedStorage
 
 ---------------------------------------------------------------------
@@ -41,6 +43,8 @@ local slots = {}            -- [Player] = 행성 번호(1~4)
 local ready = {}            -- [Player] = true (하루 마치기 누름)
 local isMulti = false
 local startRequested = false
+local newEnding = {}        -- [Player] = true (이번에 처음 본 결말)
+local onSiteClick           -- 아래에서 정의
 
 local function setAttr(name, value)
 	ReplicatedStorage:SetAttribute(name, value)
@@ -94,13 +98,16 @@ end
 local function pushState(player)
 	local st = states[player]
 	if not st then
-		StateRemote:FireClient(player, { spectator = phase == "running" })
+		StateRemote:FireClient(player, { spectator = phase == "running", profile = SaveStore.get(player) })
 		return
 	end
+	PlanetBuilder.update(slots[player], st, Config, onSiteClick)
 	local snap = GameLogic.snapshot(st)
 	snap.others = othersInfo(player)
 	snap.isMulti = isMulti
 	snap.ready = ready[player] == true
+	snap.profile = SaveStore.get(player)
+	snap.newEnding = newEnding[player] == true
 	StateRemote:FireClient(player, snap)
 end
 
@@ -113,12 +120,19 @@ end
 ---------------------------------------------------------------------
 -- 탈락과 승리 처리
 ---------------------------------------------------------------------
-local function onEliminated(player)
+-- left: 나간 플레이어는 도감에 남기지 않는다
+local function onEliminated(player, left)
 	local st = states[player]
 	if not st or st.alive then return end
 	local ending = Config.ENDINGS[st.ending]
 	announce(st.planetName .. "(" .. st.name .. "): " .. ending.name)
 	PlanetBuilder.onEnding(slots[player], st.ending)
+	if ending.win then
+		FxRemote:FireAllClients("fireworks", PlanetBuilder.surface(slots[player]))
+	end
+	if not left then
+		newEnding[player] = SaveStore.record(player, st.ending, GameLogic.score(st))
+	end
 end
 
 -- 멀티에서 한 명만 남으면 그 사람이 멀티 승리
@@ -190,6 +204,22 @@ local function onPlanetClick(player, slot, resource)
 	handleGather(player, resource)
 end
 
+local function handleExplore(player, siteId)
+	local st = states[player]
+	local ok, result = GameLogic.explore(st, siteId, rng)
+	if ok then sendLogs(player, result) else sendLog(player, result) end
+	pushState(player)
+end
+
+onSiteClick = function(player, slot, siteId)
+	if phase ~= "running" or dayPhase ~= "day" then return end
+	if slots[player] ~= slot then
+		sendLog(player, "다른 사람의 행성은 탐험할 수 없습니다")
+		return
+	end
+	handleExplore(player, siteId)
+end
+
 local function filterText(player, text)
 	local ok, result = pcall(function()
 		local filtered = TextService:FilterStringAsync(text, player.UserId)
@@ -232,13 +262,30 @@ ActionRemote.OnServerEvent:Connect(function(player, action, arg1, arg2)
 		ok, result = GameLogic.research(st, arg1)
 		if ok then
 			local tech = Config.TECHS[arg1]
-			PlanetBuilder.addBuilding(slots[player], tech.name, tech.era)
-			announce(st.planetName .. "에서 " .. tech.name .. "을(를) 발명했습니다")
+			PlanetBuilder.addBuilding(slots[player], arg1, tech.name)
+			announce(st.planetName .. "에서 " .. GameLogic.josa(tech.name, "을", "를") .. " 발명했습니다")
 		end
 	elseif action == "pickAugment" and type(arg1) == "string" then
 		ok, result = GameLogic.pickAugment(st, arg1)
 	elseif action == "reroll" then
 		ok, result = GameLogic.rerollAugment(st, rng)
+	elseif action == "event" and type(arg1) == "number" then
+		ok, result = GameLogic.chooseEvent(st, arg1, rng)
+	elseif action == "explore" and type(arg1) == "string" then
+		handleExplore(player, arg1)
+		return
+	elseif action == "wonder" then
+		ok, result = GameLogic.buildWonder(st)
+		if ok then
+			announce(st.planetName .. "의 " .. Config.WONDER.name .. "이 " .. st.wonder .. "단계까지 올라갔습니다")
+		end
+	elseif action == "gift" and type(arg1) == "number" and type(arg2) == "string" then
+		local target = playerByUserId(arg1)
+		ok, result, extra = GameLogic.gift(st, target and states[target] or nil, arg2)
+		if ok then
+			sendLogs(target, extra)
+			pushState(target)
+		end
 	elseif action == "attack" and type(arg1) == "number" then
 		local target = playerByUserId(arg1)
 		local targetState = target and states[target] or nil
@@ -298,7 +345,7 @@ local function startGame()
 	phase = "running"
 	setAttr("Phase", phase)
 	LobbyBuilder.setMood("game")
-	states, slots, ready = {}, {}, {}
+	states, slots, ready, newEnding = {}, {}, {}, {}
 
 	local players = Players:GetPlayers()
 	local planets = shuffledPlanets()
@@ -328,6 +375,7 @@ local function runDays()
 
 		for t = Config.DAY_SECONDS, 1, -1 do
 			setAttr("TimeLeft", t)
+			LobbyBuilder.setSun(1 - t / Config.DAY_SECONDS)
 			task.wait(1)
 			-- 모두 준비했거나, 공격·퇴장으로 승부가 났으면 남은 시간을 기다리지 않는다
 			if allReady() or not anyAlive() then break end
@@ -336,9 +384,15 @@ local function runDays()
 
 		dayPhase = "night"
 		setAttr("DayPhase", dayPhase)
+		LobbyBuilder.setSun(nil)
 		for player, st in pairs(states) do
 			local wasAlive = st.alive
 			sendLogs(player, GameLogic.endDay(st, day, rng))
+			for _, kind in ipairs(st.struck) do
+				-- 소행성은 막았는지 맞았는지에 따라 연출이 다르다
+				local fx = kind == "asteroid" and st.ending ~= "destroyed" and "intercept" or kind
+				FxRemote:FireAllClients(fx, PlanetBuilder.surface(slots[player]))
+			end
 			if wasAlive and not st.alive then
 				onEliminated(player)
 			end
@@ -353,7 +407,7 @@ end
 
 local function resetToLobby()
 	PlanetBuilder.clearAll()
-	states, slots, ready = {}, {}, {}
+	states, slots, ready, newEnding = {}, {}, {}, {}
 	isMulti = false
 	startRequested = false
 	phase = "lobby"
@@ -373,6 +427,14 @@ end
 -- 입장과 퇴장
 ---------------------------------------------------------------------
 local function onPlayerAdded(player)
+	task.spawn(function()
+		SaveStore.load(player)
+		if player.Parent then
+			pushState(player)
+		else
+			SaveStore.forget(player) -- 불러오는 사이에 나갔다
+		end
+	end)
 	player.CharacterAdded:Connect(function()
 		task.wait(0.2)
 		moveToPlanet(player)
@@ -395,12 +457,14 @@ Players.PlayerRemoving:Connect(function(player)
 	if st and st.alive and phase == "running" then
 		local msgs = {}
 		GameLogic.eliminate(st, "extinction", "문명을 이끌던 창조주가 떠났다.", msgs)
-		onEliminated(player)
+		onEliminated(player, true)
 		checkMultiWin()
 	end
 	states[player] = nil
 	slots[player] = nil
 	ready[player] = nil
+	newEnding[player] = nil
+	SaveStore.forget(player)
 	pushAll() -- 남은 사람에게 바로 알린다 (멀티 승리 화면, 행성 목록)
 end)
 

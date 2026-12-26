@@ -16,11 +16,17 @@ rojo serve
 - 하루 루프: 60초 동안 모두 동시에 행동(AP 5), 시간이 끝나거나 모두 "하루 마치기"를 누르면 밤 정산
 - 자원 5종 채집 (버튼 또는 행성 위 덤불·나무·바위·광석·수정 클릭)
 - 원시인 직업 배치 → 밤마다 자동 생산 (자동화)
-- 테크트리 15개, 연구하면 행성에 건물이 생김
-- 증강 카드 8장 (3일마다 3장 중 1장, 리롤 1회)
-- 재난 3종 (가뭄, 역병, 소행성) + 예고
-- 결말 4종 (개인 생존 승리, 멀티 승리, 행성 소멸, 문명 멸종)
-- 멀티: 각자 행성 하나, 레이더로 다른 행성 탐지, 미사일 공격, 라디오 방송
+- 테크트리 15개, 연구하면 기술마다 다른 모양의 건물이 행성에 생김
+- 증강 카드 15장 (3일마다 3장 중 1장, 리롤 1회)
+- 재난 5종 (가뭄, 역병, 지진, 외계인 침공, 소행성) + 예고, 대비 기술 안내, 화면 연출
+- 선택 사건 10종 (4일마다 하나, 대가와 확률이 있는 답 고르기)
+- 탐험지 5곳 (유적, 동굴, 샘, 운석 구덩이, 우주선. 판마다 나타나는 순서와 보상이 다름)
+- 하늘탑 4단계 (끝까지 올리고 30일을 버티면 황금 문명 결말)
+- 인구·직업·시대에 따라 바뀌는 주민이 행성을 돌아다님, 낮밤 변화
+- 다음에 할 일을 알려 주는 조언 한 줄
+- 결말 도감, 문명 점수와 최고 점수 저장 (DataStore)
+- 결말 5종 (황금 문명, 개인 생존 승리, 멀티 승리, 행성 소멸, 문명 멸종)
+- 멀티: 각자 행성 하나, 레이더로 다른 행성 탐지, 미사일 공격, 라디오 방송, 보급 로켓
 - 행성 프리셋 3종 (아르케아, 볼칸, 글라시아) 무작위 배정
 
 ## 폴더 구조
@@ -32,9 +38,13 @@ src/
     GameLogic.lua    규칙 (행동, 밤 정산, 결말). Roblox API 없음
   server/      → ServerScriptService.Server
     GameServer.server.lua   게임 진행, 통신
-    PlanetBuilder.lua       행성·건물·폭발 만들기
+    PlanetBuilder.lua       행성·건물·탐험지·하늘탑 만들기
+    Shapes.lua              건물과 오브젝트 모양 데이터
+    LobbyBuilder.lua        우주 대기실, 낮밤
+    SaveStore.lua           결말 도감 저장, 배지
   client/      → StarterPlayer.StarterPlayerScripts.Client
     HUD.client.lua          화면
+    World.client.lua        주민과 재난 연출
 tests/
   test_logic.lua   규칙 테스트 + 봇 200판 밸런스 시뮬레이션
 ```
@@ -81,6 +91,10 @@ bash setup/setup-mac.sh
 | src/shared/GameLogic.lua | ReplicatedStorage › Shared(Folder) | ModuleScript | GameLogic |
 | src/server/GameServer.server.lua | ServerScriptService › Server(Folder) | Script | GameServer |
 | src/server/PlanetBuilder.lua | ServerScriptService › Server(Folder) | ModuleScript | PlanetBuilder |
+| src/server/LobbyBuilder.lua | ServerScriptService › Server(Folder) | ModuleScript | LobbyBuilder |
+| src/server/Shapes.lua | ServerScriptService › Server(Folder) | ModuleScript | Shapes |
+| src/server/SaveStore.lua | ServerScriptService › Server(Folder) | ModuleScript | SaveStore |
+| src/client/World.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | World |
 | src/client/HUD.client.lua | StarterPlayer › StarterPlayerScripts › Client(Folder) | LocalScript | HUD |
 
 이름이 정확히 같아야 `require`가 찾는다.
@@ -94,11 +108,13 @@ bash setup/setup-mac.sh
 
 ## 밸런스 메모
 
-봇 200판 시뮬레이션에서 레이더+미사일 완성은 중앙값 Day 19이고, 소행성은 Day 20–28에 온다.
-봇은 실수 없이 플레이하므로 사람은 더 느리다. 너무 어렵거나 쉬우면 `Config.lua`의 4시대 기술 비용부터 조정한다.
+봇 200판 시뮬레이션에서 레이더+미사일 완성은 능숙한 봇이 중앙값 Day 19, AP를 허비하고 탐험을 모르는 서툰 봇이 Day 22이고, 소행성은 Day 20–28에 온다.
+능숙한 봇은 거의 다 황금 문명, 서툰 봇은 약 80%가 생존한다. 너무 어렵거나 쉬우면 `Config.lua`의 4시대 기술 비용부터, 황금 문명 난이도는 `Config.WONDER`의 비용으로 조정한다.
 
-## 마감 후에 추가할 것
+## 배지 켜기
 
-- 재난 2종 (지진, 외계인 침공), 증강 카드 7장
-- 결말 배지 (BadgeService), 결말 도감·일일 보상 저장 (DataStoreService)
-- 펫 자동화, 평화모드, 행성 전쟁 확장
+Roblox 크리에이터 허브에서 배지를 만든 뒤 번호를 `Config.BADGES`에 넣는다. 0이면 배지를 주지 않는다.
+
+## 나중에 추가할 것
+
+- 일일 보상, 펫 자동화, 평화모드, 행성 전쟁 확장

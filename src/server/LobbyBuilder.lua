@@ -187,4 +187,9 @@ function LobbyBuilder.setMood(mood)
 	end
 end
 
+-- 게임 중 해의 움직임: fraction 0(아침) ~ 1(해 질 녘), nil이면 밤
+function LobbyBuilder.setSun(fraction)
+	Lighting.ClockTime = fraction and (8 + fraction * 9.5) or 21
+end
+
 return LobbyBuilder

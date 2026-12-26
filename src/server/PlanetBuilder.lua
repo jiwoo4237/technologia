@@ -3,6 +3,8 @@
 
 local Workspace = game:GetService("Workspace")
 
+local Shapes = require(script.Parent:WaitForChild("Shapes"))
+
 local PlanetBuilder = {}
 
 local SPACING = 600
@@ -11,7 +13,7 @@ local RADIUS = 120
 local THICKNESS = 20
 
 local folder = nil
-local planets = {} -- [slot] = { model, center, buildings = count }
+local planets = {} -- [slot] = { model, center, surfaceY, buildings = 개수, groundColor, sites, wonder }
 
 local MATERIALS = {
 	arkea = Enum.Material.Grass,
@@ -87,6 +89,27 @@ local function makeNode(resource, pos, model)
 	return nodePart
 end
 
+-- 가운데를 바라보는 바닥 CFrame
+local function facingCenter(center, surfaceY, angle, dist)
+	local pos = Vector3.new(center.X + math.cos(angle) * dist, surfaceY, center.Z + math.sin(angle) * dist)
+	return CFrame.lookAt(pos, Vector3.new(center.X, surfaceY, center.Z))
+end
+
+-- 행성마다 다른 꽃·용암·얼음을 흩뿌린다. 길과 건물을 막지 않게 통과할 수 있다.
+local function scatterDecor(planetId, center, surfaceY, model)
+	local shape = Shapes.DECOR[planetId]
+	if not shape then return end
+	for i = 1, 22 do
+		local angle = (i / 22) * math.pi * 2 + math.random() * 0.2
+		local dist = i % 2 == 0 and (102 + math.random() * 12) or (54 + math.random() * 5)
+		local base = CFrame.new(center.X + math.cos(angle) * dist, surfaceY, center.Z + math.sin(angle) * dist)
+		for _, p in ipairs(Shapes.make(shape, base * CFrame.Angles(0, math.random() * 6, 0), model)) do
+			p.CanCollide = false
+			p.CanQuery = false
+		end
+	end
+end
+
 -- onClick(player, slot, resource)
 function PlanetBuilder.build(slot, planet, ownerName, resourceNames, onClick)
 	PlanetBuilder.remove(slot)
@@ -136,34 +159,114 @@ function PlanetBuilder.build(slot, planet, ownerName, resourceNames, onClick)
 		end
 	end
 
+	scatterDecor(planet.id, center, surfaceY, model)
+
+	-- 클라이언트(World)가 주민을 그릴 때 읽는 값
+	model:SetAttribute("Center", Vector3.new(center.X, surfaceY, center.Z))
+
 	model.PrimaryPart = ground
 	model.Parent = getFolder()
-	planets[slot] = { model = model, center = center, surfaceY = surfaceY, buildings = 0 }
+	planets[slot] = { model = model, center = center, surfaceY = surfaceY, buildings = 0, groundColor = ground.Color, sites = {}, wonder = 0 }
 end
 
--- 연구가 끝나면 마을 안쪽 고리에 건물이 하나씩 생긴다
-function PlanetBuilder.addBuilding(slot, techName, era)
+---------------------------------------------------------------------
+-- 탐험지와 하늘탑
+---------------------------------------------------------------------
+-- 새로 발견한 탐험지를 만들고, 다녀온 곳에는 깃발을 꽂는다
+local function updateSites(slot, info, st, siteData, onSiteClick)
+	for i, site in ipairs(st.sites) do
+		local made = info.sites[site.id]
+		if site.found and not made then
+			local base = facingCenter(info.center, info.surfaceY, (i - 0.5) / 5 * math.pi * 2, 68)
+			local m = Instance.new("Model")
+			m.Name = "Site_" .. site.id
+			local parts = Shapes.make(Shapes.SITES[site.id], base, m)
+			local gui = label(parts[1], siteData[site.id].name .. " (클릭해서 탐험)", 220, 12)
+			local click = Instance.new("ClickDetector")
+			click.MaxActivationDistance = 45
+			click.Parent = m
+			click.MouseClick:Connect(function(player)
+				onSiteClick(player, slot, site.id)
+			end)
+			m.Parent = info.model
+			made = { model = m, gui = gui, click = click, base = base, explored = false }
+			info.sites[site.id] = made
+		end
+		if made and site.explored and not made.explored then
+			made.explored = true
+			made.click:Destroy()
+			made.gui.TextLabel.Text = siteData[site.id].name
+			Shapes.make({
+				{ "box", { 0.4, 8, 0.4 }, { 7, 4, -5 }, { 230, 230, 230 }, "Metal" },
+				{ "box", { 0.2, 2, 3 }, { 7, 7, -3.4 }, { 240, 190, 70 }, "Fabric" },
+			}, made.base, made.model)
+		end
+	end
+end
+
+local function updateWonder(info, stage)
+	while info.wonder < stage do
+		info.wonder = info.wonder + 1
+		local base = CFrame.new(info.center.X, info.surfaceY, info.center.Z - 23)
+		local parts = Shapes.make(Shapes.WONDER[info.wonder], base, info.model)
+		if info.wonder == #Shapes.WONDER then
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 226, 140)
+			light.Range = 60
+			light.Brightness = 3
+			light.Parent = parts[2]
+		end
+	end
+end
+
+-- 플레이어 상태를 행성 모습에 반영한다 (주민 수, 가뭄 색, 탐험지, 하늘탑)
+-- onSiteClick(player, slot, siteId)
+function PlanetBuilder.update(slot, st, config, onSiteClick)
+	local info = planets[slot]
+	if not info then return end
+	local era = 1
+	for id in pairs(st.techs) do
+		era = math.max(era, config.TECHS[id].era)
+	end
+	info.model:SetAttribute("Pop", st.pop)
+	info.model:SetAttribute("Era", era)
+	for r, n in pairs(st.jobs) do
+		info.model:SetAttribute("Job_" .. r, n)
+	end
+	updateSites(slot, info, st, config.SITES, onSiteClick)
+	updateWonder(info, st.wonder)
+	if st.alive then
+		local ground = info.model:FindFirstChild("Ground")
+		if ground then
+			ground.Color = st.droughtDaysLeft > 0 and info.groundColor:Lerp(Color3.fromRGB(196, 160, 104), 0.7) or info.groundColor
+		end
+	end
+end
+
+-- 화면 연출이 쓸 행성 표면 가운데
+function PlanetBuilder.surface(slot)
+	local c = PlanetBuilder.center(slot)
+	return Vector3.new(c.X, c.Y + THICKNESS / 2, c.Z)
+end
+
+-- 연구가 끝나면 마을 안쪽 고리에 그 기술의 건물이 생긴다
+function PlanetBuilder.addBuilding(slot, techId, techName)
 	local info = planets[slot]
 	if not info then return end
 	info.buildings = info.buildings + 1
-	local angle = (info.buildings / 15) * math.pi * 2
-	local dist = 45
-	local height = 4 + era * 3
-	local pos = Vector3.new(info.center.X + math.cos(angle) * dist, info.surfaceY + height / 2, info.center.Z + math.sin(angle) * dist)
-	local colors = {
-		Color3.fromRGB(150, 110, 70),
-		Color3.fromRGB(190, 180, 160),
-		Color3.fromRGB(110, 110, 120),
-		Color3.fromRGB(220, 230, 240),
-	}
-	local b = part({
-		Name = "Building",
-		Size = Vector3.new(7, height, 7),
-		Position = pos,
-		Color = colors[era] or colors[1],
-		Material = era >= 3 and Enum.Material.Metal or Enum.Material.WoodPlanks,
-	}, info.model)
-	label(b, techName, 160, height / 2 + 2)
+	local base = facingCenter(info.center, info.surfaceY, (info.buildings / 15) * math.pi * 2, 45)
+	local m = Instance.new("Model")
+	m.Name = "Building_" .. techId
+	local parts = Shapes.make(Shapes.TECHS[techId], base, m)
+	m.Parent = info.model
+	local top = 0
+	for _, p in ipairs(parts) do
+		local cf, size = p.CFrame, p.Size
+		-- 돌아간 파트도 맞게, 세로로 차지하는 길이의 절반
+		local half = (math.abs(cf.RightVector.Y) * size.X + math.abs(cf.UpVector.Y) * size.Y + math.abs(cf.LookVector.Y) * size.Z) / 2
+		top = math.max(top, p.Position.Y - info.surfaceY + half)
+	end
+	label(parts[1], techName, 160, top - (parts[1].Position.Y - info.surfaceY) + 2)
 end
 
 local function boom(position)
@@ -185,6 +288,9 @@ end
 function PlanetBuilder.onEnding(slot, endingId)
 	local info = planets[slot]
 	if not info then return end
+	if endingId == "destroyed" or endingId == "extinction" then
+		info.model:SetAttribute("Dead", true) -- 주민이 사라진다
+	end
 	local ground = info.model:FindFirstChild("Ground")
 	if endingId == "destroyed" then
 		for _ = 1, 6 do

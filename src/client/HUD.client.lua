@@ -36,6 +36,7 @@ local C = {
 	danger = Color3.fromRGB(200, 70, 70),
 	text = Color3.fromRGB(240, 242, 245),
 	quiet = Color3.fromRGB(165, 172, 185),
+	gold = Color3.fromRGB(255, 214, 120),
 	warn = Color3.fromRGB(255, 130, 110),
 }
 
@@ -127,18 +128,19 @@ local gui = make("ScreenGui", { Name = "TechnologiaHUD", ResetOnSpawn = false, I
 local topBar = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 8),
-	Size = UDim2.new(0, 640, 0, 58),
+	Size = UDim2.new(0, 640, 0, 82),
 	BackgroundColor3 = C.panel,
 	BackgroundTransparency = 0.15,
 }, gui)
 corner(topBar)
 local statusLine = text(topBar, "", { Position = UDim2.new(0, 12, 0, 6), Size = UDim2.new(1, -24, 0, 22), TextSize = 16, Font = Enum.Font.GothamBold })
 local resourceLine = text(topBar, "", { Position = UDim2.new(0, 12, 0, 30), Size = UDim2.new(1, -24, 0, 22), TextColor3 = C.quiet })
+local adviceLine = text(topBar, "", { Position = UDim2.new(0, 12, 0, 54), Size = UDim2.new(1, -24, 0, 20), TextSize = 14, TextColor3 = C.gold })
 
 -- 왼쪽 행동 패널
 local leftPanel = make("Frame", {
-	Position = UDim2.new(0, 10, 0, 76),
-	Size = UDim2.new(0, 340, 1, -330), -- 아래쪽은 채팅창 자리
+	Position = UDim2.new(0, 10, 0, 100),
+	Size = UDim2.new(0, 340, 1, -354), -- 아래쪽은 채팅창 자리
 	BackgroundColor3 = C.panel,
 	BackgroundTransparency = 0.15,
 }, gui)
@@ -162,6 +164,7 @@ local TABS = {
 	{ id = "gather", name = "채집" },
 	{ id = "jobs", name = "직업" },
 	{ id = "research", name = "연구" },
+	{ id = "explore", name = "탐험" },
 	{ id = "planets", name = "행성" },
 }
 local tabButtons = {}
@@ -174,7 +177,7 @@ for i, tab in ipairs(TABS) do
 		TextSize = 14,
 		TextColor3 = C.text,
 		BackgroundColor3 = C.card,
-		Size = UDim2.new(0.25, -5, 1, 0),
+		Size = UDim2.new(1 / #TABS, -5, 1, 0),
 		LayoutOrder = i,
 	}, tabBar)
 	corner(b, 6)
@@ -201,7 +204,7 @@ listLayout(logBox, 2)
 -- 오른쪽 위 재난 예고
 local warnPanel = make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -10, 0, 76),
+	Position = UDim2.new(1, -10, 0, 100),
 	Size = UDim2.new(0, 300, 0, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundColor3 = C.panel,
@@ -312,6 +315,51 @@ local function renderResearch()
 	end
 end
 
+local function renderExplore()
+	text(content, "탐험지", { Font = Enum.Font.GothamBold, LayoutOrder = 0 })
+	if #state.sites == 0 then
+		text(content, "아직 발견한 곳이 없습니다. Day " .. Config.SITE_DAYS[1] .. "부터 하나씩 나타납니다.", { TextColor3 = C.quiet, TextSize = 13, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 1 })
+	end
+	for i, s in ipairs(state.sites) do
+		local info = Config.SITES[s.id]
+		local card = make("Frame", { BackgroundColor3 = C.card, Size = UDim2.new(1, 0, 0, 84), LayoutOrder = 1 + i }, content)
+		corner(card, 6)
+		text(card, info.name, { Position = UDim2.new(0, 10, 0, 6), Size = UDim2.new(1, -20, 0, 20), Font = Enum.Font.GothamBold })
+		text(card, info.desc, { Position = UDim2.new(0, 10, 0, 26), Size = UDim2.new(1, -20, 0, 18), TextSize = 13, TextColor3 = C.quiet })
+		if s.explored then
+			text(card, "탐험 완료", { Position = UDim2.new(0, 10, 0, 50), Size = UDim2.new(1, -20, 0, 28), TextColor3 = C.good, Font = Enum.Font.GothamBold })
+		else
+			button(card, "탐험하기 · " .. state.exploreAP .. " AP", state.ap >= state.exploreAP, function()
+				send("explore", s.id)
+			end, { Position = UDim2.new(0, 10, 0, 48), Size = UDim2.new(1, -20, 0, 30) })
+		end
+	end
+
+	-- 하늘탑
+	local base = 20
+	local stages = Config.WONDER.stages
+	text(content, Config.WONDER.name .. "  " .. state.wonder .. "/" .. #stages, { Font = Enum.Font.GothamBold, TextColor3 = C.gold, LayoutOrder = base })
+	text(content, "끝까지 올리고 " .. Config.TOTAL_DAYS .. "일을 버티면 황금 문명 결말을 봅니다.", { TextColor3 = C.quiet, TextSize = 13, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = base + 1 })
+	for i, stage in ipairs(stages) do
+		local card = make("Frame", { BackgroundColor3 = C.card, Size = UDim2.new(1, 0, 0, 84), LayoutOrder = base + 1 + i }, content)
+		corner(card, 6)
+		text(card, i .. "단계 " .. stage.name, { Position = UDim2.new(0, 10, 0, 6), Size = UDim2.new(1, -20, 0, 20), Font = Enum.Font.GothamBold })
+		text(card, stage.desc, { Position = UDim2.new(0, 10, 0, 26), Size = UDim2.new(1, -20, 0, 18), TextSize = 13, TextColor3 = C.quiet })
+		if i <= state.wonder then
+			text(card, "완성", { Position = UDim2.new(0, 10, 0, 50), Size = UDim2.new(1, -20, 0, 28), TextColor3 = C.good, Font = Enum.Font.GothamBold })
+		elseif i == state.wonder + 1 and state.canWonder then
+			local enabled = canAfford(stage.cost) and state.ap >= Config.AP_COST.wonder
+			button(card, "올리기 · " .. costText(stage.cost) .. " · " .. Config.AP_COST.wonder .. " AP", enabled, function()
+				send("wonder")
+			end, { Position = UDim2.new(0, 10, 0, 48), Size = UDim2.new(1, -20, 0, 30), TextSize = 13 })
+		else
+			local need = state.canWonder and "앞 단계를 먼저 올려야 합니다" or (Config.TECHS[Config.WONDER.requires].name .. " 연구 필요")
+			text(card, need .. " · " .. costText(stage.cost), { Position = UDim2.new(0, 10, 0, 50), Size = UDim2.new(1, -20, 0, 28), TextColor3 = C.quiet, TextSize = 13 })
+		end
+	end
+end
+
+local giftResource = "food"
 local radioBox = nil
 local function renderPlanets()
 	local planet
@@ -332,7 +380,7 @@ local function renderPlanets()
 	else
 		text(content, state.hasRadar and "레이더로 탐지한 행성" or "다른 행성 (레이더가 있으면 인구가 보입니다)", { Font = Enum.Font.GothamBold, LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 36) })
 		for i, o in ipairs(state.others) do
-			local card = make("Frame", { BackgroundColor3 = C.card, Size = UDim2.new(1, 0, 0, 80), LayoutOrder = 3 + i }, content)
+			local card = make("Frame", { BackgroundColor3 = C.card, Size = UDim2.new(1, 0, 0, o.alive and 114 or 52), LayoutOrder = 3 + i }, content)
 			corner(card, 6)
 			local status
 			if o.alive then
@@ -348,6 +396,23 @@ local function renderPlanets()
 				button(card, label, enabled, function()
 					send("attack", o.userId)
 				end, { Position = UDim2.new(0, 10, 0, 46), Size = UDim2.new(1, -20, 0, 28), BackgroundColor3 = enabled and C.danger or C.buttonOff, TextSize = 13 })
+
+				-- 보급 로켓: 왼쪽을 누르면 보낼 자원이 바뀐다
+				button(card, Config.RESOURCE_NAMES[giftResource] .. " ▸", state.canRadio, function()
+					local index = table.find(Config.RESOURCES, giftResource) or 1
+					giftResource = Config.RESOURCES[index % #Config.RESOURCES + 1]
+					render()
+				end, { Position = UDim2.new(0, 10, 0, 80), Size = UDim2.new(0, 84, 0, 28), TextSize = 13 })
+				local canGift = state.canRadio and not state.giftUsed and state.ap >= Config.AP_COST.gift and (state.res[giftResource] or 0) >= Config.GIFT_AMOUNT
+				local giftLabel = "보급 " .. Config.GIFT_AMOUNT .. " 보내기 · 1 AP"
+				if not state.canRadio then
+					giftLabel = "보급 로켓 (무선통신 필요)"
+				elseif state.giftUsed then
+					giftLabel = "오늘은 이미 보냈습니다"
+				end
+				button(card, giftLabel, canGift, function()
+					send("gift", o.userId, giftResource)
+				end, { Position = UDim2.new(0, 100, 0, 80), Size = UDim2.new(1, -110, 0, 28), BackgroundColor3 = canGift and C.good or C.buttonOff, TextSize = 13 })
 			end
 		end
 	end
@@ -383,6 +448,51 @@ end
 ---------------------------------------------------------------------
 -- 팝업
 ---------------------------------------------------------------------
+-- 결말 도감: 본 결말은 이름과 횟수, 못 본 결말은 물음표
+local function renderCollection(order)
+	local profile = state and state.profile
+	if not profile then return end
+	local seen = 0
+	for _, id in ipairs(Config.ENDING_ORDER) do
+		if (profile.endings[id] or 0) > 0 then seen = seen + 1 end
+	end
+	local title = "결말 도감 " .. seen .. "/" .. #Config.ENDING_ORDER .. " · 최고 점수 " .. profile.best
+	if not profile.saved then title = title .. " (이번 접속 동안만 기록됩니다)" end
+	text(overlay, title, { TextXAlignment = Enum.TextXAlignment.Center, TextSize = 13, TextColor3 = C.gold, LayoutOrder = order })
+	local row = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 48), LayoutOrder = order + 1 }, overlay)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	for i, id in ipairs(Config.ENDING_ORDER) do
+		local count = profile.endings[id] or 0
+		local chip = make("Frame", { BackgroundColor3 = C.card, Size = UDim2.new(1 / #Config.ENDING_ORDER, -5, 1, 0), LayoutOrder = i }, row)
+		corner(chip, 6)
+		text(chip, count > 0 and (Config.ENDINGS[id].name .. "\n" .. count .. "번") or "???", {
+			Position = UDim2.new(0, 4, 0, 4),
+			Size = UDim2.new(1, -8, 1, -8),
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextColor3 = count > 0 and C.text or C.quiet,
+		})
+	end
+end
+
+-- 선택 사건
+local function renderEvent()
+	local event = Config.EVENTS[state.event]
+	text(overlay, "사건", { TextSize = 13, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Center, Font = Enum.Font.GothamBold, LayoutOrder = 1 })
+	text(overlay, event.name, { TextSize = 24, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 2 })
+	text(overlay, event.desc, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 44), TextColor3 = C.quiet, LayoutOrder = 3 })
+	for i, choice in ipairs(event.choices) do
+		local price = {}
+		if choice.cost then table.insert(price, costText(choice.cost)) end
+		if choice.ap then table.insert(price, choice.ap .. " AP") end
+		local enabled = canAfford(choice.cost or {}) and state.ap >= (choice.ap or 0)
+		local b = button(overlay, "", enabled, function() send("event", i) end, { LayoutOrder = 3 + i, Size = UDim2.new(1, 0, 0, 52) })
+		text(b, choice.label .. (#price > 0 and ("  (" .. table.concat(price, ", ") .. ")") or ""), { Position = UDim2.new(0, 12, 0, 6), Size = UDim2.new(1, -24, 0, 20), Font = Enum.Font.GothamBold })
+		text(b, choice.hint, { Position = UDim2.new(0, 12, 0, 27), Size = UDim2.new(1, -24, 0, 18), TextSize = 13 })
+	end
+	text(overlay, "안 고르고 밤이 되면 마지막 답으로 정해집니다.", { TextXAlignment = Enum.TextXAlignment.Center, TextSize = 12, TextColor3 = C.quiet, LayoutOrder = 10 })
+end
+
 local function renderOverlay()
 	clear(overlay)
 	local phase = ReplicatedStorage:GetAttribute("Phase")
@@ -404,6 +514,7 @@ local function renderOverlay()
 		local when = left < 0 and "모두 모이면 '지금 시작'을 누르세요" or (left .. "초 뒤 시작")
 		text(overlay, "우주를 헤엄치며 기다리세요. 스페이스를 누르면 위로 올라갑니다.\n참가자 " .. count .. "명 · " .. when,{ TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 44), TextColor3 = C.quiet, LayoutOrder = 2 })
 		button(overlay, "지금 시작", true, function() send("start") end, { LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 42), TextSize = 16 })
+		renderCollection(4)
 		return
 	end
 
@@ -425,6 +536,8 @@ local function renderOverlay()
 		text(overlay, e.name, { TextSize = 30, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 2 })
 		text(overlay, state.endingReason or e.desc, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 44), TextColor3 = C.quiet, LayoutOrder = 3 })
 		text(overlay, state.planetName .. " · Day " .. state.day .. " · 인구 " .. state.pop, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.quiet, TextSize = 13, LayoutOrder = 4 })
+		text(overlay, "문명 점수 " .. state.score .. (state.newEnding and "  ·  새 결말 발견!" or ""), { TextSize = 18, Font = Enum.Font.GothamBold, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 26), LayoutOrder = 5 })
+		renderCollection(6)
 		return
 	end
 
@@ -454,6 +567,12 @@ local function renderOverlay()
 		return
 	end
 
+	if state.event and phase == "running" then
+		overlay.Visible = true
+		renderEvent()
+		return
+	end
+
 	overlay.Visible = false
 end
 
@@ -469,6 +588,7 @@ local function renderTop()
 	if phase ~= "running" or not state or not state.name then
 		statusLine.Text = "테크놀로지아"
 		resourceLine.Text = phase == "lobby" and "로비에서 기다리는 중" or ""
+		adviceLine.Text = ""
 		return
 	end
 	local clock = dayPhase == "night" and "밤 정산 중" or (timeLeft .. "초")
@@ -480,6 +600,7 @@ local function renderTop()
 	end
 	local extra = state.droughtDaysLeft > 0 and ("   가뭄 " .. state.droughtDaysLeft .. "일 남음") or ""
 	resourceLine.Text = table.concat(parts, "  |  ") .. extra
+	adviceLine.Text = state.alive and ("조언: " .. state.advice) or ""
 end
 
 local function renderWarnings()
@@ -491,7 +612,8 @@ local function renderWarnings()
 	warnPanel.Visible = true
 	for i, w in ipairs(state.warnings) do
 		local when = w.daysLeft <= 0 and "오늘 밤" or (w.daysLeft .. "일 뒤")
-		text(warnPanel, "경고  " .. w.name .. " · " .. when, { TextColor3 = C.warn, Font = Enum.Font.GothamBold, LayoutOrder = i })
+		text(warnPanel, "경고  " .. w.name .. " · " .. when, { TextColor3 = C.warn, Font = Enum.Font.GothamBold, LayoutOrder = i * 2 })
+		text(warnPanel, w.prepared and ("대비 완료: " .. w.counter) or ("대비하려면: " .. w.counter .. " 연구"), { TextSize = 13, TextColor3 = w.prepared and C.good or C.quiet, LayoutOrder = i * 2 + 1 })
 	end
 end
 
@@ -527,6 +649,8 @@ render = function()
 		renderJobs()
 	elseif currentTab == "research" then
 		renderResearch()
+	elseif currentTab == "explore" then
+		renderExplore()
 	else
 		renderPlanets()
 	end

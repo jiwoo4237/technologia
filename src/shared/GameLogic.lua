@@ -38,6 +38,20 @@ local function pickRandom(list, rng)
 	return list[rng:NextInteger(1, #list)]
 end
 
+-- 받침에 맞는 조사를 붙인다: josa("지진", "이", "가") → "지진이"
+function GameLogic.josa(word, withFinal, withoutFinal)
+	local a, b, c = string.byte(word, -3, -1)
+	local final = false
+	if a and a >= 234 and a <= 237 then -- 한글 글자(UTF-8 3바이트)
+		local code = (a - 224) * 4096 + (b - 128) * 64 + (c - 128)
+		final = (code - 44032) % 28 ~= 0
+	elseif string.find(word, "[013678]$") then -- 영, 일, 삼, 육, 칠, 팔
+		final = true
+	end
+	return word .. (final and withFinal or withoutFinal)
+end
+local josa = GameLogic.josa
+
 local function say(msgs, text)
 	table.insert(msgs, text)
 end
@@ -70,6 +84,12 @@ function GameLogic.newPlayer(userId, name, planet, rng)
 		droughtPenalty = 0,
 		disasters = {},
 		broadcastDay = -1,
+		giftDay = -1,
+		event = nil,        -- 답을 기다리는 사건 id
+		eventsSeen = {},
+		sites = {},         -- { id, day, found, explored }
+		wonder = 0,         -- 하늘탑 단계
+		struck = {},        -- 어젯밤 일어난 재난 (화면 연출용)
 	}
 	for _, r in ipairs(Config.RESOURCES) do
 		p.res[r] = (Config.START_RESOURCES[r] or 0) + ((planet.startBonus or {})[r] or 0)
@@ -81,6 +101,14 @@ function GameLogic.newPlayer(userId, name, planet, rng)
 		day = rng:NextInteger(Config.ASTEROID_DAY_MIN, Config.ASTEROID_DAY_MAX),
 		warned = false,
 	})
+	-- 탐험지가 나타나는 순서는 판마다 다르다
+	local pool = {}
+	for _, id in ipairs(Config.SITE_ORDER) do table.insert(pool, id) end
+	for _, day in ipairs(Config.SITE_DAYS) do
+		if #pool == 0 then break end
+		local id = table.remove(pool, rng:NextInteger(1, #pool))
+		table.insert(p.sites, { id = id, day = day, found = false, explored = false })
+	end
 	return p
 end
 
@@ -100,6 +128,8 @@ function GameLogic.popCap(p)
 	local cap = Config.BASE_POP_CAP
 	if p.techs.masonry then cap = cap + 15 end
 	if p.techs.steel then cap = cap + 15 end
+	if p.wonder >= 1 then cap = cap + Config.WONDER_POP_CAP end
+	if p.augments.shelter then cap = cap + Config.SHELTER_POP_CAP end
 	return cap
 end
 
@@ -107,6 +137,7 @@ function GameLogic.maxAP(p)
 	local ap = Config.BASE_AP
 	if p.techs.electricity then ap = ap + 1 end
 	if p.augments.gambler then ap = ap + 3 end
+	if p.wonder >= 3 then ap = ap + Config.WONDER_AP end
 	return ap
 end
 
@@ -119,6 +150,7 @@ function GameLogic.gatherAmount(p, r)
 	local planet = GameLogic.getPlanet(p.planetId)
 	local amount = Config.GATHER_AMOUNT[r] + ((planet.gatherBonus or {})[r] or 0)
 	if p.techs.stone_tools then amount = amount + 1 end
+	if p.augments.forest and (r == "wood" or r == "stone") then amount = amount + Config.FOREST_GATHER end
 	return math.max(1, amount)
 end
 
@@ -133,6 +165,7 @@ function GameLogic.workerYield(p, r)
 		if p.techs.electricity then y = y + 2 end
 	end
 	if p.augments.division then y = y + 1 end
+	if p.augments.artisan and (r == "metal" or r == "energy") then y = y + 1 end
 	return y
 end
 
@@ -181,6 +214,50 @@ local function pay(p, cost)
 	end
 end
 
+-- 사건·탐험·카드가 함께 쓰는 결과 적용. scale은 얻는 자원에만 곱한다
+local function applyEffects(p, effects, msgs, scale)
+	local parts = {}
+	local function note(label, n)
+		if n ~= 0 then table.insert(parts, label .. (n > 0 and " +" or " ") .. n) end
+	end
+	for _, r in ipairs(Config.RESOURCES) do
+		local n = effects.res and effects.res[r] or 0
+		if n > 0 then n = math.floor(n * (scale or 1)) end
+		local before = p.res[r]
+		p.res[r] = math.max(0, before + n)
+		note(Config.RESOURCE_NAMES[r], p.res[r] - before)
+	end
+	if effects.pop then
+		-- 상한을 넘겨 늘지 않고, 사건만으로 멸종하지도 않는다
+		local before = p.pop
+		if effects.pop > 0 then
+			p.pop = math.max(before, math.min(GameLogic.popCap(p), before + effects.pop))
+			if p.pop == before then say(msgs, "살 곳이 모자라 인구가 늘지 못했습니다") end
+		else
+			p.pop = math.max(math.min(before, 1), before + effects.pop)
+			GameLogic.trimJobs(p)
+		end
+		note("인구", p.pop - before)
+	end
+	if effects.unrest then
+		local before = p.unrest
+		p.unrest = clamp(before + effects.unrest, 0, Config.MAX_UNREST)
+		note("불만", p.unrest - before)
+	end
+	if effects.genius then
+		p.geniusReady = true
+		table.insert(parts, "다음 연구 무료")
+	end
+	if effects.disaster then
+		local day = p.day + Config.EVENT_DISASTER_DELAY
+		if day <= Config.TOTAL_DAYS then
+			table.insert(p.disasters, { kind = effects.disaster, day = day, warned = true })
+			say(msgs, "경고: " .. josa(Config.DISASTERS[effects.disaster].name, "이", "가") .. " " .. Config.EVENT_DISASTER_DELAY .. "일 뒤 (Day " .. day .. ")에 옵니다.")
+		end
+	end
+	if #parts > 0 then say(msgs, table.concat(parts, ", ")) end
+end
+
 function GameLogic.techStatus(p, techId)
 	if p.techs[techId] then return "done" end
 	for _, req in ipairs(Config.TECHS[techId].requires) do
@@ -227,6 +304,9 @@ local function applyAugment(p, id, msgs)
 		p.wallReady = true
 	end
 	say(msgs, "증강 획득: " .. Config.AUGMENTS[id].name .. " (" .. Config.AUGMENTS[id].desc .. ")")
+	if id == "stardust" then
+		applyEffects(p, { res = Config.STARDUST }, msgs)
+	end
 end
 
 ---------------------------------------------------------------------
@@ -253,8 +333,12 @@ local function scheduleDisasters(p, day, rng)
 	end
 	local chance = Config.DISASTER_BASE_CHANCE + Config.DISASTER_DAILY_GROWTH * day
 	if rng:NextNumber() < chance then
-		local kind = pickRandom({ "drought", "plague" }, rng)
 		local when = day + 3 + rng:NextInteger(0, 2)
+		local kinds = {}
+		for _, d in ipairs(Config.RANDOM_DISASTERS) do
+			if when >= d.minDay then table.insert(kinds, d.kind) end
+		end
+		local kind = pickRandom(kinds, rng)
 		if when <= Config.TOTAL_DAYS then
 			table.insert(p.disasters, { kind = kind, day = when, warned = false })
 		end
@@ -265,9 +349,20 @@ function GameLogic.visibleWarnings(p)
 	local list = {}
 	for _, d in ipairs(p.disasters) do
 		if not d.done and d.day - p.day <= warnDays(p, d.kind) then
+			local info = Config.DISASTERS[d.kind]
+			local need, prepared
+			if d.kind == "asteroid" then
+				need = "레이더 + 로켓"
+				prepared = p.techs.radar == true and p.techs.rocket == true
+			else
+				need = Config.TECHS[info.counter].name
+				prepared = p.techs[info.counter] == true
+			end
 			table.insert(list, {
 				kind = d.kind,
-				name = Config.DISASTERS[d.kind].name,
+				name = info.name,
+				counter = need,
+				prepared = prepared,
 				day = d.day,
 				daysLeft = d.day - p.day,
 			})
@@ -275,6 +370,102 @@ function GameLogic.visibleWarnings(p)
 	end
 	table.sort(list, function(a, b) return a.day < b.day end)
 	return list
+end
+
+---------------------------------------------------------------------
+-- 선택 사건
+---------------------------------------------------------------------
+local function rollEvent(p, day, rng, msgs)
+	if day < Config.EVENT_FIRST_DAY or (day - Config.EVENT_FIRST_DAY) % Config.EVENT_EVERY ~= 0 then return end
+	local pool = {}
+	for _, id in ipairs(Config.EVENT_ORDER) do
+		if not p.eventsSeen[id] and day >= Config.EVENTS[id].minDay then table.insert(pool, id) end
+	end
+	local id = pickRandom(pool, rng)
+	if not id then return end
+	p.event = id
+	p.eventsSeen[id] = true
+	say(msgs, "사건: " .. Config.EVENTS[id].name .. ". 오늘 안에 답을 고르세요.")
+end
+
+-- 고를 수 있으면 true, 아니면 false와 이유
+function GameLogic.canChooseEvent(p, index)
+	if not p.alive then return false, "탈락한 문명입니다" end
+	local choice = p.event and Config.EVENTS[p.event].choices[index]
+	if not choice then return false, "고를 수 있는 답이 아닙니다" end
+	if p.ap < (choice.ap or 0) then return false, "AP 부족" end
+	return canAfford(p, choice.cost or {})
+end
+
+function GameLogic.chooseEvent(p, index, rng)
+	local ok, why = GameLogic.canChooseEvent(p, index)
+	if not ok then return false, why end
+	local event = Config.EVENTS[p.event]
+	local choice = event.choices[index]
+	p.event = nil
+	p.ap = p.ap - (choice.ap or 0)
+	pay(p, choice.cost or {})
+	local msgs = { event.name .. ": " .. choice.label }
+	local effects = choice.effects
+	if choice.chance and rng:NextNumber() >= choice.chance then
+		effects = choice.fail
+		say(msgs, "일이 잘 풀리지 않았습니다...")
+	end
+	applyEffects(p, effects, msgs)
+	return true, msgs
+end
+
+---------------------------------------------------------------------
+-- 탐험지와 불가사의
+---------------------------------------------------------------------
+local function findSite(p, id)
+	for _, s in ipairs(p.sites) do
+		if s.id == id then return s end
+	end
+	return nil
+end
+
+function GameLogic.exploreAP(p)
+	return Config.AP_COST.explore - (p.augments.explorer and 1 or 0)
+end
+
+function GameLogic.explore(p, id, rng)
+	if not p.alive then return false, "탈락한 문명입니다" end
+	local site = findSite(p, id)
+	if not site or not site.found then return false, "아직 발견하지 못한 곳입니다" end
+	if site.explored then return false, "이미 탐험한 곳입니다" end
+	local cost = GameLogic.exploreAP(p)
+	if p.ap < cost then return false, "AP 부족" end
+	p.ap = p.ap - cost
+	site.explored = true
+	local info = Config.SITES[id]
+	local outcome = pickRandom(info.outcomes, rng)
+	local msgs = { info.name .. " 탐험: " .. outcome.text }
+	applyEffects(p, outcome.effects, msgs, p.augments.explorer and Config.EXPLORER_BONUS or 1)
+	return true, msgs
+end
+
+function GameLogic.canBuildWonder(p)
+	if not p.alive then return false, "탈락한 문명입니다" end
+	local stage = Config.WONDER.stages[p.wonder + 1]
+	if not stage then return false, "하늘탑이 이미 완성됐습니다" end
+	if not p.techs[Config.WONDER.requires] then
+		return false, Config.TECHS[Config.WONDER.requires].name .. " 연구가 필요합니다"
+	end
+	local ok, why = canAfford(p, stage.cost)
+	if not ok then return false, why end
+	if p.ap < Config.AP_COST.wonder then return false, "AP 부족" end
+	return true
+end
+
+function GameLogic.buildWonder(p)
+	local ok, why = GameLogic.canBuildWonder(p)
+	if not ok then return false, why end
+	local stage = Config.WONDER.stages[p.wonder + 1]
+	pay(p, stage.cost)
+	p.ap = p.ap - Config.AP_COST.wonder
+	p.wonder = p.wonder + 1
+	return true, { Config.WONDER.name .. " " .. stage.name .. " 완성 (" .. stage.desc .. ")" }
 end
 
 ---------------------------------------------------------------------
@@ -292,6 +483,15 @@ function GameLogic.startDay(p, day, rng)
 		say(msgs, "증강 카드를 고르세요. 오늘 안에 안 고르면 무작위로 정해집니다.")
 	end
 
+	rollEvent(p, day, rng, msgs)
+
+	for _, site in ipairs(p.sites) do
+		if not site.found and day >= site.day then
+			site.found = true
+			say(msgs, "탐험지 발견: " .. Config.SITES[site.id].name .. ". 탐험 탭이나 행성에서 살펴보세요.")
+		end
+	end
+
 	scheduleDisasters(p, day, rng)
 
 	for _, d in ipairs(p.disasters) do
@@ -300,7 +500,7 @@ function GameLogic.startDay(p, day, rng)
 			local info = Config.DISASTERS[d.kind]
 			local left = d.day - day
 			local when = left == 0 and "오늘 밤" or (left .. "일 뒤 (Day " .. d.day .. ")")
-			say(msgs, "경고: " .. info.name .. "이(가) " .. when .. "에 옵니다. " .. info.desc)
+			say(msgs, "경고: " .. josa(info.name, "이", "가") .. " " .. when .. "에 옵니다. " .. info.desc)
 		end
 	end
 	return msgs
@@ -322,7 +522,7 @@ function GameLogic.gather(p, r)
 	if not p.alive then return false, "탈락한 문명입니다" end
 	if not Config.GATHER_AMOUNT[r] then return false, "알 수 없는 자원" end
 	if not GameLogic.isResourceUnlocked(p, r) then
-		return false, Config.RESOURCE_NAMES[r] .. "은(는) " .. Config.TECHS[Config.RESOURCE_REQUIRES[r]].name .. " 연구가 필요합니다"
+		return false, josa(Config.RESOURCE_NAMES[r], "은", "는") .. " " .. Config.TECHS[Config.RESOURCE_REQUIRES[r]].name .. " 연구가 필요합니다"
 	end
 	if not spendAP(p, Config.AP_COST.gather) then return false, "AP 부족" end
 	local amount = GameLogic.gatherAmount(p, r)
@@ -360,7 +560,7 @@ function GameLogic.research(p, techId)
 	local msgs = {}
 	if p.geniusReady then
 		p.geniusReady = false
-		say(msgs, "천재가 " .. tech.name .. "을(를) 공짜로 완성했습니다!")
+		say(msgs, "천재가 " .. josa(tech.name, "을", "를") .. " 공짜로 완성했습니다!")
 	end
 	p.techs[techId] = true
 	say(msgs, "연구 완료: " .. tech.name .. " (" .. tech.desc .. ")")
@@ -419,6 +619,27 @@ function GameLogic.attack(attacker, target)
 	return true, attackerMsgs, targetMsgs
 end
 
+-- 보급 로켓: 보낸 쪽 메시지, 받은 쪽 메시지를 돌려준다
+function GameLogic.gift(p, target, r)
+	if not p.alive then return false, "탈락한 문명입니다" end
+	if not target or not target.alive or target == p then return false, "보급을 보낼 수 없는 행성입니다" end
+	if not Config.GATHER_AMOUNT[r] then return false, "알 수 없는 자원" end
+	if not p.techs.radio then return false, "무선통신 연구가 필요합니다" end
+	if p.giftDay == p.day then return false, "보급 로켓은 하루에 한 번입니다" end
+	local cost = { [r] = Config.GIFT_AMOUNT }
+	local ok, why = canAfford(p, cost)
+	if not ok then return false, why end
+	if not spendAP(p, Config.AP_COST.gift) then return false, "AP 부족" end
+	pay(p, cost)
+	p.giftDay = p.day
+	target.res[r] = target.res[r] + Config.GIFT_AMOUNT
+	p.unrest = clamp(p.unrest + Config.GIFT_SENDER_UNREST, 0, Config.MAX_UNREST)
+	local what = Config.RESOURCE_NAMES[r] .. " " .. Config.GIFT_AMOUNT
+	return true,
+		{ target.planetName .. "(" .. target.name .. ")에 " .. josa(what, "을", "를") .. " 보냈습니다" },
+		{ p.planetName .. "(" .. p.name .. ")에서 보급 로켓이 왔습니다! " .. what }
+end
+
 ---------------------------------------------------------------------
 -- 탈락 판정
 ---------------------------------------------------------------------
@@ -440,6 +661,7 @@ function GameLogic.eliminate(p, endingId, reason, msgs)
 	p.ending = endingId
 	p.endingReason = reason
 	p.augmentOffer = nil
+	p.event = nil
 	local e = Config.ENDINGS[endingId]
 	say(msgs, "결말: " .. e.name .. " - " .. (reason or e.desc))
 end
@@ -474,6 +696,7 @@ end
 
 local function strike(p, d, msgs)
 	d.done = true
+	table.insert(p.struck, d.kind)
 	local info = Config.DISASTERS[d.kind]
 	if d.kind == "asteroid" then
 		if p.techs.radar and p.techs.rocket then
@@ -494,6 +717,26 @@ local function strike(p, d, msgs)
 		GameLogic.trimJobs(p)
 		say(msgs, "역병이 돌았습니다. 인구 -" .. loss)
 		GameLogic.checkCollapse(p, msgs, "역병")
+	elseif d.kind == "earthquake" then
+		local f = damageFactor(p, info.counter, msgs)
+		if p.augments.shelter then f = f * Config.SHELTER_QUAKE_FACTOR end
+		for _, r in ipairs(Config.RESOURCES) do
+			p.res[r] = p.res[r] - round(p.res[r] * Config.QUAKE_RES_LOSS * f)
+		end
+		local unrest = round(Config.QUAKE_UNREST * f)
+		p.unrest = clamp(p.unrest + unrest, 0, Config.MAX_UNREST)
+		say(msgs, "땅이 갈라졌습니다. 자원 -" .. round(Config.QUAKE_RES_LOSS * f * 100) .. "%, 불만 +" .. unrest)
+		GameLogic.checkCollapse(p, msgs, "지진")
+	elseif d.kind == "alien" then
+		local f = damageFactor(p, info.counter, msgs)
+		local loss = round(p.pop * Config.ALIEN_POP_LOSS * f)
+		p.pop = math.max(0, p.pop - loss)
+		for _, r in ipairs(Config.RESOURCES) do
+			p.res[r] = p.res[r] - round(p.res[r] * Config.ALIEN_RES_LOSS * f)
+		end
+		GameLogic.trimJobs(p)
+		say(msgs, "외계인이 다녀갔습니다. 인구 -" .. loss .. ", 자원 -" .. round(Config.ALIEN_RES_LOSS * f * 100) .. "%")
+		GameLogic.checkCollapse(p, msgs, "외계인 침공")
 	end
 end
 
@@ -502,7 +745,14 @@ end
 ---------------------------------------------------------------------
 function GameLogic.endDay(p, day, rng)
 	local msgs = {}
+	p.struck = {}
 	if not p.alive then return msgs end
+
+	-- 답하지 않은 사건은 마지막 선택지로
+	if p.event then
+		local _, result = GameLogic.chooseEvent(p, #Config.EVENTS[p.event].choices, rng)
+		for _, m in ipairs(result) do say(msgs, m) end
+	end
 
 	-- 고르지 않은 증강 카드는 무작위로
 	if p.augmentOffer then
@@ -519,6 +769,7 @@ function GameLogic.endDay(p, day, rng)
 				if p.augments.harvest then amount = amount * 1.3 end
 				if p.droughtDaysLeft > 0 then amount = amount * (1 - p.droughtPenalty) end
 			end
+			if p.augments.mobilize then amount = amount * Config.MOBILIZE_YIELD end
 			amount = math.floor(amount)
 			p.res[r] = p.res[r] + amount
 			if amount > 0 then
@@ -556,6 +807,9 @@ function GameLogic.endDay(p, day, rng)
 	-- 3. 기술로 불만 감소
 	if p.techs.language then p.unrest = p.unrest - 2 end
 	if p.techs.medicine then p.unrest = p.unrest - 3 end
+	if p.wonder >= 2 then p.unrest = p.unrest + Config.WONDER_UNREST end
+	if p.augments.peace then p.unrest = p.unrest + Config.PEACE_UNREST end
+	if p.augments.mobilize then p.unrest = p.unrest + Config.MOBILIZE_UNREST end
 	p.unrest = clamp(p.unrest, 0, Config.MAX_UNREST)
 
 	-- 4. 도박꾼 카드
@@ -584,9 +838,47 @@ function GameLogic.endDay(p, day, rng)
 
 	-- 6. 마지막 날을 버텼으면 생존 승리
 	if p.alive and day >= Config.TOTAL_DAYS then
-		GameLogic.eliminate(p, "survival", nil, msgs)
+		local golden = p.wonder >= #Config.WONDER.stages
+		GameLogic.eliminate(p, golden and "golden" or "survival", nil, msgs)
 	end
 	return msgs
+end
+
+---------------------------------------------------------------------
+-- 문명 점수와 조언
+---------------------------------------------------------------------
+function GameLogic.score(p)
+	local w = Config.SCORE
+	local techs, sites = 0, 0
+	for _ in pairs(p.techs) do techs = techs + 1 end
+	for _, s in ipairs(p.sites) do
+		if s.explored then sites = sites + 1 end
+	end
+	local total = p.day * w.day + p.pop * w.pop + techs * w.tech + sites * w.site + p.wonder * w.wonder
+	if p.ending and Config.ENDINGS[p.ending].win then total = total + w.win end
+	return total
+end
+
+-- 처음 하는 사람이 다음에 할 일을 알 수 있게 한 줄로 알려 준다
+function GameLogic.advice(p)
+	local income = p.jobs.food * GameLogic.workerYield(p, "food")
+	local need = p.pop * Config.FOOD_PER_PERSON
+	if p.res.food + income < need then
+		return "오늘 밤 식량이 모자랍니다. 식량을 채집하거나 식량 일꾼을 늘리세요"
+	end
+	if p.unrest >= 60 then return "불만이 높습니다. 100이 되면 문명이 무너집니다" end
+	for _, w in ipairs(GameLogic.visibleWarnings(p)) do
+		if not w.prepared then return w.name .. "에 대비하려면: " .. w.counter .. " 연구" end
+	end
+	if p.pop > GameLogic.assignedWorkers(p) then return "쉬는 원시인을 직업 탭에서 배치하면 밤마다 자원이 쌓입니다" end
+	for _, s in ipairs(p.sites) do
+		if s.found and not s.explored then return josa(Config.SITES[s.id].name, "을", "를") .. " 탐험해 보세요" end
+	end
+	if not (p.techs.radar and p.techs.rocket) then
+		return "Day " .. Config.ASTEROID_DAY_MIN .. "부터 소행성이 옵니다. 그 전에 레이더와 로켓을 연구하세요"
+	end
+	if p.wonder < #Config.WONDER.stages then return "하늘탑을 끝까지 올리면 황금 문명 결말을 봅니다" end
+	return "이제 마지막 날까지 버티기만 하면 됩니다"
 end
 
 ---------------------------------------------------------------------
@@ -613,7 +905,19 @@ function GameLogic.snapshot(p)
 	for _, id in ipairs(Config.AUGMENT_ORDER) do
 		if p.augments[id] then table.insert(augments, id) end
 	end
+	local sites = {}
+	for _, site in ipairs(p.sites) do
+		if site.found then table.insert(sites, { id = site.id, explored = site.explored }) end
+	end
 	return {
+		event = p.event,
+		sites = sites,
+		exploreAP = GameLogic.exploreAP(p),
+		wonder = p.wonder,
+		canWonder = p.techs[Config.WONDER.requires] == true,
+		giftUsed = p.giftDay == p.day,
+		score = GameLogic.score(p),
+		advice = GameLogic.advice(p),
 		name = p.name,
 		planetId = p.planetId,
 		planetName = p.planetName,

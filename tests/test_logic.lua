@@ -141,6 +141,138 @@ do -- 30일 생존
 	check(p.ending == "survival", "30일 버티면 생존 승리")
 end
 
+-- 늘 같은 값을 주는 주사위 (0에 가까우면 성공, 1에 가까우면 실패)
+local function fixedRng(x)
+	return {
+		NextNumber = function(_) return x end,
+		NextInteger = function(_, a, b) return a + math.floor(x * (b - a + 1)) end,
+	}
+end
+
+local function fresh(seed)
+	local p = GameLogic.newPlayer(100, "t", Config.PLANETS[1], newRng(seed or 1))
+	p.day, p.ap = 1, 10
+	return p
+end
+
+do -- 데이터가 서로 맞는지
+	check(#Config.AUGMENT_ORDER == 15, "증강 카드 15장")
+	for _, id in ipairs(Config.AUGMENT_ORDER) do check(Config.AUGMENTS[id], "카드 데이터: " .. id) end
+	for _, id in ipairs(Config.ENDING_ORDER) do check(Config.ENDINGS[id] and Config.BADGES[id], "결말 데이터: " .. id) end
+	for _, d in ipairs(Config.RANDOM_DISASTERS) do check(Config.TECHS[Config.DISASTERS[d.kind].counter], "대비 기술: " .. d.kind) end
+	for _, id in ipairs(Config.EVENT_ORDER) do
+		local e = Config.EVENTS[id]
+		local last = e.choices[#e.choices]
+		check(not last.cost and not last.ap and not last.chance, "사건 마지막 선택지는 공짜: " .. id)
+		for i, c in ipairs(e.choices) do
+			-- 모든 선택지를 성공·실패 두 가지로 실행해 본다
+			for _, x in ipairs({ 0, 0.99 }) do
+				local p = fresh()
+				p.event, p.ap = id, 10
+				for _, r in ipairs(Config.RESOURCES) do p.res[r] = 100 end
+				local ok = GameLogic.chooseEvent(p, i, fixedRng(x))
+				check(ok and p.event == nil and p.pop >= 1, "사건 선택: " .. id .. " " .. i)
+				check((c.chance ~= nil) == (c.fail ~= nil), "확률 선택지에는 fail: " .. id .. " " .. i)
+			end
+		end
+	end
+end
+
+do -- 사건
+	local p = fresh()
+	p.event, p.res.food = "wanderers", 5
+	check(not GameLogic.chooseEvent(p, 1, fixedRng(0)), "식량이 모자라면 못 고른다")
+	check(not GameLogic.chooseEvent(p, 9, fixedRng(0)), "없는 선택지")
+	p.res.food = 30
+	check(GameLogic.chooseEvent(p, 1, fixedRng(0)) and p.pop == 8 and p.res.food == 20, "떠돌이 부족: 인구 +3, 식량 -10")
+	p.event = "wanderers"
+	GameLogic.endDay(p, 1, fixedRng(0.99))
+	check(p.event == nil, "안 고른 사건은 밤에 정해진다")
+	local q = fresh()
+	q.day, q.event = 15, "signal"
+	GameLogic.chooseEvent(q, 1, fixedRng(0.99))
+	check(q.disasters[#q.disasters].kind == "alien" and q.disasters[#q.disasters].day == 18, "신호 실패: 3일 뒤 외계인")
+end
+
+do -- 탐험
+	local p = fresh()
+	local id = p.sites[1].id
+	check(not GameLogic.explore(p, id, fixedRng(0)), "발견 전에는 탐험 불가")
+	GameLogic.startDay(p, Config.SITE_DAYS[1], newRng(1))
+	p.ap = 10
+	check(p.sites[1].found and not p.sites[2].found, "정해진 날에 탐험지 발견")
+	check(GameLogic.explore(p, id, fixedRng(0)) and p.ap == 8, "탐험은 AP 2")
+	check(not GameLogic.explore(p, id, fixedRng(0)), "같은 곳은 한 번만")
+	local seen = {}
+	for _, s in ipairs(p.sites) do seen[s.id] = true end
+	for _, sid in ipairs(Config.SITE_ORDER) do check(seen[sid], "모든 탐험지가 나온다: " .. sid) end
+end
+
+do -- 하늘탑과 황금 문명
+	local p = fresh()
+	for _, r in ipairs(Config.RESOURCES) do p.res[r] = 999 end
+	check(not GameLogic.buildWonder(p), "석조 건축 없이 하늘탑 불가")
+	p.techs.masonry = true
+	local cap = GameLogic.popCap(p)
+	for i = 1, 4 do check(GameLogic.buildWonder(p) and p.wonder == i, "하늘탑 " .. i .. "단계") end
+	check(not GameLogic.buildWonder(p), "완성 뒤에는 더 못 짓는다")
+	check(GameLogic.popCap(p) == cap + 5 and GameLogic.maxAP(p) == 6, "하늘탑 보너스")
+	p.disasters = {}
+	GameLogic.endDay(p, Config.TOTAL_DAYS, newRng(1))
+	check(p.ending == "golden", "하늘탑 완성 + 30일 = 황금 문명")
+end
+
+do -- 새 재난
+	local function hit(kind, tech)
+		local p = fresh()
+		p.pop, p.res.food, p.res.stone = 10, 110, 100
+		p.disasters = { { kind = kind, day = 1 } }
+		if tech then p.techs[tech] = true end
+		GameLogic.endDay(p, 1, newRng(1))
+		check(p.struck[1] == kind, "연출용 재난 기록: " .. kind)
+		return p
+	end
+	check(hit("earthquake").res.stone == 70, "지진: 자원 -30%")
+	check(hit("earthquake", "masonry").res.stone == 92, "석조 건축이면 지진 피해 1/4")
+	check(hit("alien").pop == 8, "외계인: 인구 -20%")
+	check(hit("alien", "rocket").pop == 9 or hit("alien", "rocket").pop == 10, "로켓이면 외계인 피해 1/4")
+end
+
+do -- 새 카드
+	local p = fresh()
+	local cap = GameLogic.popCap(p)
+	p.augments.forest, p.augments.shelter, p.augments.artisan, p.augments.explorer = true, true, true, true
+	check(GameLogic.gatherAmount(p, "wood") == 6 and GameLogic.gatherAmount(p, "food") == 6, "숲의 은총: 나무만 +2")
+	check(GameLogic.popCap(p) == cap + 10, "지하 도시")
+	check(GameLogic.workerYield(p, "metal") == 2, "장인 정신")
+	check(GameLogic.exploreAP(p) == 1, "탐험가의 피")
+	p.augmentOffer = { "stardust" }
+	GameLogic.pickAugment(p, "stardust")
+	check(p.res.metal == 5 and p.res.wood == 25, "별똥별 조각")
+end
+
+do -- 보급 로켓
+	local a, b = fresh(1), fresh(2)
+	a.res.food = 30
+	check(not GameLogic.gift(a, b, "food"), "무선통신 없이 보급 불가")
+	a.techs.radio = true
+	check(not GameLogic.gift(a, a, "food"), "자기에게 보급 불가")
+	local before = b.res.food
+	check(GameLogic.gift(a, b, "food") and b.res.food == before + 10 and a.res.food == 20, "보급 10")
+	check(not GameLogic.gift(a, b, "food"), "보급은 하루 한 번")
+end
+
+do -- 조사
+	check(GameLogic.josa("지진", "이", "가") == "지진이" and GameLogic.josa("언어", "을", "를") == "언어를" and GameLogic.josa("식량 10", "을", "를") == "식량 10을", "받침에 맞는 조사")
+end
+
+do -- 점수
+	local p = fresh()
+	local low = GameLogic.score(p)
+	p.techs.fire = true
+	check(GameLogic.score(p) == low + Config.SCORE.tech, "기술 하나에 점수")
+end
+
 print(("단위 테스트: %d 통과, %d 실패"):format(passed, failed))
 
 ---------------------------------------------------------------------
@@ -151,8 +283,21 @@ local PRIORITY = {
 	"masonry", "steel", "medicine", "steam", "electricity", "radio", "radar", "rocket",
 }
 
-local function botPlay(p, day, rng)
+-- slow: 하루 AP 2를 허비하고, 사건을 안 고르고, 탐험·하늘탑을 모르는 초보
+local function botPlay(p, day, rng, slow)
 	if p.augmentOffer then GameLogic.pickAugment(p, p.augmentOffer[1]) end
+	if slow then
+		p.ap = math.max(0, p.ap - 2)
+	else
+		if p.event then
+			for i = 1, #Config.EVENTS[p.event].choices do
+				if GameLogic.canChooseEvent(p, i) then GameLogic.chooseEvent(p, i, rng) break end
+			end
+		end
+		for _, s in ipairs(p.sites) do
+			if s.found and not s.explored then GameLogic.explore(p, s.id, rng) end
+		end
+	end
 	-- 다음 연구 목표
 	local target
 	for _, id in ipairs(PRIORITY) do
@@ -167,6 +312,14 @@ local function botPlay(p, day, rng)
 	if target then
 		for r, amount in pairs(GameLogic.researchCost(p, target)) do
 			if GameLogic.isResourceUnlocked(p, r) and p.res[r] < amount then table.insert(needs, r) end
+		end
+	end
+	-- 기술을 다 배웠으면 하늘탑
+	local stage = not target and not slow and Config.WONDER.stages[p.wonder + 1]
+	if stage then
+		GameLogic.buildWonder(p)
+		for r, amount in pairs(stage.cost) do
+			if p.res[r] < amount then table.insert(needs, r) end
 		end
 	end
 	if #needs == 0 then needs = { "wood", "stone" } end
@@ -190,31 +343,34 @@ local function botPlay(p, day, rng)
 	end
 end
 
-local results = {}
-local techDays = {}
-for seed = 1, 200 do
-	local rng = newRng(seed * 7919)
-	local planet = Config.PLANETS[(seed % #Config.PLANETS) + 1]
-	local p = GameLogic.newPlayer(seed, "bot", planet, rng)
-	local doneDay
-	for day = 1, Config.TOTAL_DAYS do
-		GameLogic.startDay(p, day, rng)
-		botPlay(p, day, rng)
-		GameLogic.endDay(p, day, rng)
-		if not doneDay and p.techs.radar and p.techs.rocket then doneDay = day end
-		if not p.alive then break end
+local function simulate(title, slow)
+	local results, techDays = {}, {}
+	for seed = 1, 200 do
+		local rng = newRng(seed * 7919)
+		local planet = Config.PLANETS[(seed % #Config.PLANETS) + 1]
+		local p = GameLogic.newPlayer(seed, "bot", planet, rng)
+		local doneDay
+		for day = 1, Config.TOTAL_DAYS do
+			GameLogic.startDay(p, day, rng)
+			botPlay(p, day, rng, slow)
+			GameLogic.endDay(p, day, rng)
+			if not doneDay and p.techs.radar and p.techs.rocket then doneDay = day end
+			if not p.alive then break end
+		end
+		local key = planet.name .. " / " .. (p.ending or "?")
+		results[key] = (results[key] or 0) + 1
+		table.insert(techDays, doneDay or 99)
 	end
-	local key = planet.name .. " / " .. (p.ending or "?")
-	results[key] = (results[key] or 0) + 1
-	table.insert(techDays, doneDay or 99)
+	table.sort(techDays)
+	local keys = {}
+	for k in pairs(results) do table.insert(keys, k) end
+	table.sort(keys)
+	print("\n" .. title .. " 200판 결과 (행성 / 결말):")
+	for _, k in ipairs(keys) do print(("  %-28s %d"):format(k, results[k])) end
+	print(("레이더+미사일 완성일: 하위 25%% Day %d, 중앙값 Day %d, 상위 25%% Day %d (99 = 30일 안에 못 함)"):format(techDays[50], techDays[100], techDays[150]))
 end
 
-table.sort(techDays)
-local keys = {}
-for k in pairs(results) do table.insert(keys, k) end
-table.sort(keys)
-print("\n봇 200판 결과 (행성 / 결말):")
-for _, k in ipairs(keys) do print(("  %-28s %d"):format(k, results[k])) end
-print(("레이더+미사일 완성일: 하위 25%% Day %d, 중앙값 Day %d, 상위 25%% Day %d (99 = 30일 안에 못 함)"):format(techDays[50], techDays[100], techDays[150]))
+simulate("능숙한 봇", false)
+simulate("서툰 봇", true)
 
 if failed > 0 then os.exit(1) end

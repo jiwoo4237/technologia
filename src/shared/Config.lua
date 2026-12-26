@@ -52,6 +52,9 @@ Config.AP_COST = {
 	attack = 4,
 	assign = 0,
 	broadcast = 0,
+	explore = 2,
+	wonder = 2,
+	gift = 1,
 }
 
 Config.START_POPULATION = 5
@@ -128,7 +131,7 @@ Config.TECHS = {
 }
 
 ---------------------------------------------------------------------
--- 증강 카드 (MVP 8장)
+-- 증강 카드 (15장)
 -- 3일마다(Day 1, 4, 7 ...) 3장 중 1장을 고른다. 리롤 1회.
 ---------------------------------------------------------------------
 Config.AUGMENT_EVERY = 3
@@ -144,19 +147,52 @@ Config.AUGMENTS = {
 	wall      = { name = "방벽",       kind = "방어", desc = "다음 재난 피해 -50% (소행성 제외)" },
 	prophet   = { name = "예언자",     kind = "방어", desc = "재난 예고가 2일 빨라짐" },
 	gambler   = { name = "도박꾼",     kind = "위험 감수", desc = "매일 AP +3, 대신 매일 10% 확률로 자원 손실" },
+
+	forest    = { name = "숲의 은총",   kind = "생산", desc = "나무·돌 채집량 +2" },
+	artisan   = { name = "장인 정신",   kind = "생산", desc = "금속·에너지 일꾼 생산 +1" },
+	stardust  = { name = "별똥별 조각", kind = "생산", desc = "즉시 식량·나무·돌 +15, 금속 +5" },
+	explorer  = { name = "탐험가의 피", kind = "탐험", desc = "탐험 AP 비용 -1, 탐험으로 얻는 자원 +50%" },
+	peace     = { name = "평화의 노래", kind = "안정", desc = "매일 불만 -4" },
+	shelter   = { name = "지하 도시",   kind = "방어", desc = "인구 상한 +10, 지진 피해 절반" },
+	mobilize  = { name = "총동원",      kind = "위험 감수", desc = "일꾼 생산 +30%, 대신 매일 불만 +5" },
 }
 
-Config.AUGMENT_ORDER = { "harvest", "division", "fertility", "genius", "curiosity", "wall", "prophet", "gambler" }
+-- 카드 효과 숫자
+Config.FOREST_GATHER = 2
+Config.EXPLORER_BONUS = 1.5
+Config.STARDUST = { food = 15, wood = 15, stone = 15, metal = 5 }
+Config.PEACE_UNREST = -4
+Config.SHELTER_POP_CAP = 10
+Config.SHELTER_QUAKE_FACTOR = 0.5
+Config.MOBILIZE_YIELD = 1.3
+Config.MOBILIZE_UNREST = 5
+
+Config.AUGMENT_ORDER = { "harvest", "division", "fertility", "genius", "curiosity", "wall", "prophet", "gambler",
+	"forest", "artisan", "stardust", "explorer", "peace", "shelter", "mobilize" }
 
 ---------------------------------------------------------------------
--- 재난 (MVP 3종)
+-- 재난 (5종)
 ---------------------------------------------------------------------
 Config.DISASTERS = {
 	drought  = { name = "가뭄",        warnDays = 2, counter = "irrigation", desc = "3일간 식량 생산 -50%" },
 	plague   = { name = "역병",        warnDays = 2, counter = "medicine",   desc = "인구 -30%" },
+	earthquake = { name = "지진",      warnDays = 1, counter = "masonry",    desc = "자원 -30%, 불만 +12" },
+	alien    = { name = "외계인 침공", warnDays = 3, counter = "rocket",     desc = "인구 -20%, 자원 -20%" },
 	asteroid = { name = "소행성 충돌", warnDays = 3, desc = "레이더와 로켓·요격 미사일이 없으면 행성 소멸" },
 }
 
+-- 무작위로 오는 재난과, 그 재난이 올 수 있는 첫날
+Config.RANDOM_DISASTERS = {
+	{ kind = "drought", minDay = 1 },
+	{ kind = "plague", minDay = 1 },
+	{ kind = "earthquake", minDay = 8 },
+	{ kind = "alien", minDay = 16 },
+}
+
+Config.QUAKE_RES_LOSS = 0.3
+Config.QUAKE_UNREST = 12
+Config.ALIEN_POP_LOSS = 0.2
+Config.ALIEN_RES_LOSS = 0.2
 Config.DROUGHT_DAYS = 3
 Config.DROUGHT_PENALTY = 0.5         -- 대비 기술이 없을 때 식량 생산 감소율
 Config.PLAGUE_LOSS = 0.3             -- 대비 기술이 없을 때 인구 감소율
@@ -170,6 +206,166 @@ Config.ASTEROID_DAY_MIN = 20         -- 행성마다 소행성이 한 번 반드
 Config.ASTEROID_DAY_MAX = 28
 
 ---------------------------------------------------------------------
+-- 선택 사건: 정해진 날마다 하나씩 생기고, 창조주가 답을 고른다
+-- cost: 고를 때 내는 자원, ap: 고를 때 쓰는 AP
+-- effects: 바로 생기는 결과. chance가 있으면 그 확률로 effects, 아니면 fail
+-- 마지막 선택지는 공짜여야 한다 (안 고르고 밤이 되면 마지막 것으로 정해진다)
+-- effects에 쓸 수 있는 것: res, pop, unrest, genius(다음 연구 무료), disaster(재난 예약)
+---------------------------------------------------------------------
+Config.EVENT_FIRST_DAY = 3
+Config.EVENT_EVERY = 4
+
+Config.EVENT_ORDER = {
+	"wanderers", "mushroom", "festival", "stargazer", "quarrel",
+	"beast", "longnight", "children", "meteorite", "signal",
+}
+
+Config.EVENTS = {
+	wanderers = {
+		name = "떠돌이 부족", minDay = 1,
+		desc = "길 잃은 부족이 모닥불을 보고 찾아왔습니다. 며칠을 굶은 얼굴입니다.",
+		choices = {
+			{ label = "함께 살자고 한다", hint = "인구 +3", cost = { food = 10 }, effects = { pop = 3 } },
+			{ label = "먹을 것만 나눠 준다", hint = "불만 -8", cost = { food = 5 }, effects = { unrest = -8 } },
+			{ label = "돌려보낸다", hint = "불만 +5", effects = { unrest = 5 } },
+		},
+	},
+	mushroom = {
+		name = "처음 보는 버섯", minDay = 1,
+		desc = "숲에 빛나는 버섯이 가득 돋았습니다. 먹어도 되는지는 아무도 모릅니다.",
+		choices = {
+			{ label = "먹어 본다", hint = "60% 식량 +25 · 40% 인구 -2", chance = 0.6, effects = { res = { food = 25 } }, fail = { pop = -2 } },
+			{ label = "말려서 땔감으로 쓴다", hint = "나무 +6", effects = { res = { wood = 6 } } },
+		},
+	},
+	festival = {
+		name = "첫 번째 축제", minDay = 1,
+		desc = "주민들이 하루만 쉬며 춤추고 싶다고 합니다.",
+		choices = {
+			{ label = "축제를 연다", hint = "불만 -20", cost = { food = 12 }, effects = { unrest = -20 } },
+			{ label = "일을 계속한다", hint = "나무 +8, 돌 +5, 불만 +8", effects = { res = { wood = 8, stone = 5 }, unrest = 8 } },
+		},
+	},
+	stargazer = {
+		name = "별을 세는 아이", minDay = 5,
+		desc = "한 아이가 밤마다 바위에 별의 자리를 새깁니다.",
+		choices = {
+			{ label = "연구에만 몰두하게 돕는다", hint = "다음 연구 1개 자원 무료", cost = { food = 20 }, ap = 1, effects = { genius = true } },
+			{ label = "이야기꾼으로 키운다", hint = "불만 -6", effects = { unrest = -6 } },
+		},
+	},
+	quarrel = {
+		name = "두 족장의 다툼", minDay = 5,
+		desc = "사냥터를 두고 두 족장이 맞섰습니다. 모두가 당신의 뜻을 기다립니다.",
+		choices = {
+			{ label = "화해 잔치를 연다", hint = "불만 -12", cost = { food = 10 }, effects = { unrest = -12 } },
+			{ label = "겨루기로 정한다", hint = "50% 돌 +20 · 50% 불만 +15", chance = 0.5, effects = { res = { stone = 20 } }, fail = { unrest = 15 } },
+			{ label = "내버려 둔다", hint = "불만 +8", effects = { unrest = 8 } },
+		},
+	},
+	beast = {
+		name = "언덕만 한 짐승", minDay = 3,
+		desc = "털이 긴 거대한 짐승이 마을 앞을 어슬렁거립니다.",
+		choices = {
+			{ label = "사냥한다", hint = "65% 식량 +30 · 35% 인구 -2", ap = 1, chance = 0.65, effects = { res = { food = 30 } }, fail = { pop = -2 } },
+			{ label = "먹이를 줘 길들인다", hint = "나무 +14, 돌 +14", cost = { food = 8 }, effects = { res = { wood = 14, stone = 14 } } },
+			{ label = "지나가길 기다린다", hint = "아무 일도 없음", effects = {} },
+		},
+	},
+	longnight = {
+		name = "유난히 긴 밤", minDay = 7,
+		desc = "해가 늦게 뜨고 찬바람이 멎지 않습니다.",
+		choices = {
+			{ label = "밤새 불을 지핀다", hint = "불만 -5", cost = { wood = 14 }, effects = { unrest = -5 } },
+			{ label = "서로 붙어 버틴다", hint = "불만 +10", effects = { unrest = 10 } },
+		},
+	},
+	children = {
+		name = "아이들의 하루", minDay = 7,
+		desc = "일손이 모자라 아이들까지 일터에 보내자는 말이 나옵니다.",
+		choices = {
+			{ label = "아이들도 일하게 한다", hint = "나무 +15, 돌 +15, 불만 +15", effects = { res = { wood = 15, stone = 15 }, unrest = 15 } },
+			{ label = "뛰어놀게 둔다", hint = "불만 -6", effects = { unrest = -6 } },
+		},
+	},
+	meteorite = {
+		name = "하늘에서 떨어진 돌", minDay = 10,
+		desc = "밭 한가운데에 아직 뜨거운 돌이 박혔습니다.",
+		choices = {
+			{ label = "쪼개서 연구한다", hint = "금속 +10, 에너지 +5", ap = 2, effects = { res = { metal = 10, energy = 5 } } },
+			{ label = "신의 선물로 모신다", hint = "불만 -12", effects = { unrest = -12 } },
+		},
+	},
+	signal = {
+		name = "우주에서 온 신호", minDay = 13,
+		desc = "하늘에서 같은 박자의 빛이 되풀이됩니다. 누군가 말을 걸고 있습니다.",
+		choices = {
+			{ label = "불빛으로 답한다", hint = "55% 금속 +15, 에너지 +15 · 45% 외계인 침공", chance = 0.55, effects = { res = { metal = 15, energy = 15 } }, fail = { disaster = "alien" } },
+			{ label = "불을 끄고 숨는다", hint = "불만 +4", effects = { unrest = 4 } },
+		},
+	},
+}
+Config.EVENT_DISASTER_DELAY = 3      -- 사건으로 부른 재난이 며칠 뒤에 오는지
+
+---------------------------------------------------------------------
+-- 탐험지: 정해진 날마다 행성에 하나씩 나타난다 (순서는 판마다 무작위)
+-- outcomes 중 하나가 무작위로 나온다
+---------------------------------------------------------------------
+Config.SITE_DAYS = { 2, 6, 11, 16, 21 }
+Config.SITE_ORDER = { "ruins", "cave", "spring", "crater", "wreck" }
+
+Config.SITES = {
+	ruins = { name = "잊힌 유적", desc = "누가 세웠는지 모르는 돌기둥", outcomes = {
+		{ text = "벽화에서 옛 지혜를 읽었습니다. 다음 연구가 무료입니다", effects = { genius = true } },
+		{ text = "무너진 돌을 가져왔습니다", effects = { res = { stone = 18 } } },
+	} },
+	cave = { name = "깊은 동굴", desc = "안쪽에서 바람 소리가 난다", outcomes = {
+		{ text = "광맥을 찾았습니다", effects = { res = { stone = 10, metal = 8 } } },
+		{ text = "겨울잠 자던 짐승이 깨어났습니다", effects = { pop = -1, res = { food = 12 } } },
+	} },
+	spring = { name = "따뜻한 샘", desc = "김이 피어오르는 물", outcomes = {
+		{ text = "모두 몸을 녹이고 웃음을 되찾았습니다", effects = { unrest = -15 } },
+		{ text = "샘가에 살던 사람들이 합류했습니다", effects = { pop = 2 } },
+	} },
+	crater = { name = "운석 구덩이", desc = "바닥이 희미하게 빛난다", outcomes = {
+		{ text = "빛나는 조각을 캤습니다", effects = { res = { metal = 8, energy = 6 } } },
+		{ text = "그을린 나무와 돌뿐이었습니다", effects = { res = { wood = 12, stone = 8 } } },
+	} },
+	wreck = { name = "추락한 우주선", desc = "이 행성의 것이 아닌 금속", outcomes = {
+		{ text = "부품을 뜯어냈습니다", effects = { res = { metal = 12, energy = 8 } } },
+		{ text = "비상식량 상자를 열었습니다", effects = { res = { food = 25 } } },
+	} },
+}
+
+---------------------------------------------------------------------
+-- 불가사의: 하늘탑. 끝까지 올리고 30일을 버티면 "황금 문명" 결말
+---------------------------------------------------------------------
+Config.WONDER = {
+	name = "하늘탑",
+	requires = "masonry",
+	stages = {
+		{ name = "기단",      cost = { wood = 30, stone = 30 },   desc = "인구 상한 +5" },
+		{ name = "돌기둥",    cost = { stone = 45, metal = 20 },  desc = "매일 불만 -3" },
+		{ name = "전망대",    cost = { metal = 90, energy = 60 }, desc = "매일 AP +1" },
+		{ name = "별의 등불", cost = { metal = 150, energy = 150 }, desc = "30일을 버티면 황금 문명 결말" },
+	},
+}
+Config.WONDER_POP_CAP = 5
+Config.WONDER_UNREST = -3
+Config.WONDER_AP = 1
+
+---------------------------------------------------------------------
+-- 멀티플레이 보급 로켓: 무선통신이 있으면 하루 한 번 다른 행성을 돕는다
+---------------------------------------------------------------------
+Config.GIFT_AMOUNT = 10
+Config.GIFT_SENDER_UNREST = -5       -- 도와주면 우리 주민도 뿌듯하다
+
+---------------------------------------------------------------------
+-- 문명 점수 (결말 화면과 도감의 최고 점수)
+---------------------------------------------------------------------
+Config.SCORE = { day = 10, pop = 5, tech = 20, site = 15, wonder = 50, win = 200 }
+
+---------------------------------------------------------------------
 -- 멀티플레이 공격
 ---------------------------------------------------------------------
 Config.ATTACK_COST = { metal = 20, energy = 20 }
@@ -180,11 +376,16 @@ Config.ATTACK_DEFENDED_FACTOR = 0.5  -- 맞은 쪽에 요격 미사일이 있으
 ---------------------------------------------------------------------
 -- 결말
 ---------------------------------------------------------------------
+Config.ENDING_ORDER = { "golden", "survival", "multi_win", "destroyed", "extinction" }
 Config.ENDINGS = {
+	golden     = { name = "황금 문명",      win = true,  desc = "하늘탑의 등불이 켜졌다. 이 문명은 별들의 이야기로 남는다." },
 	survival   = { name = "개인 생존 승리", win = true,  desc = "30일을 버텨 문명을 지켜냈다." },
 	multi_win  = { name = "멀티 승리",      win = true,  desc = "우주에 남은 문명은 당신뿐이다." },
 	destroyed  = { name = "행성 소멸",      win = false, desc = "소행성이 행성을 부숴버렸다." },
 	extinction = { name = "문명 멸종",      win = false, desc = "지성체가 모두 사라졌다." },
 }
+
+-- 결말 배지. Roblox 크리에이터 허브에서 배지를 만든 뒤 번호를 넣는다. 0이면 주지 않는다.
+Config.BADGES = { golden = 0, survival = 0, multi_win = 0, destroyed = 0, extinction = 0 }
 
 return Config
